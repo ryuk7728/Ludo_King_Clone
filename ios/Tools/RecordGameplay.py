@@ -17,8 +17,15 @@ def record_gameplay(device: str, directory: Path) -> None:
         "-derivedDataPath", str(directory / "ludo-demo-build"),
         f"ARCHS={os.uname().machine}", "ONLY_ACTIVE_ARCH=YES", "CODE_SIGNING_ALLOWED=NO",
     ]
-    subprocess.run(["xcodebuild", "build-for-testing", *project_options], check=True)
-    subprocess.run([simctl, "bootstatus", device, "-b"], check=True, timeout=240)
+    boot = subprocess.Popen([simctl, "bootstatus", device, "-b"])
+    try:
+        subprocess.run(["xcodebuild", "build-for-testing", *project_options], check=True)
+        if boot.wait(timeout=480):
+            raise RuntimeError("The iPhone 17 simulator did not finish starting.")
+    finally:
+        if boot.poll() is None:
+            boot.terminate()
+            boot.wait(timeout=15)
     movie = directory / "raw-gameplay.mov"
     recording = subprocess.Popen(
         [simctl, "io", device, "recordVideo", "--codec=h264", str(movie)],
