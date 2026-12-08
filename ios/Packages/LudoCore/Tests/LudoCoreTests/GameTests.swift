@@ -1,0 +1,171 @@
+import Foundation
+import Testing
+@testable import LudoCore
+
+struct GameTests {
+    @Test(arguments: [2, 3, 4], MatchMode.allCases)
+    func setupCreatesExactlyFourTokensPerActivePlayer(count: Int, mode: MatchMode) {
+        let game = Game(setup: MatchSetup(playerCount: count, mode: mode))
+        #expect(game.tokens.count == count * 4)
+        #expect(Set(game.tokens.map(\.seat)) == Set(game.setup.seats))
+        for seat in game.setup.seats {
+            let pieces = game.tokens.filter { $0.seat == seat }
+            if mode == .oneTokenOut {
+                #expect(pieces.filter { $0.position == .yard }.count == 3)
+                #expect(Board.trackIndex(for: pieces[0]) == seat.rawValue * 13)
+            } else {
+                #expect(pieces.allSatisfy { $0.position == .yard })
+            }
+        }
+    }
+
+    @Test func boardTrackHasUniqueSquaresAndPrivateLanes() {
+        #expect(Set(Board.track).count == 52)
+        #expect(Board.safeSquares == [0, 8, 13, 21, 26, 34, 39, 47])
+        for seat in Seat.allCases {
+            #expect(Set(Board.lane(for: seat)).isDisjoint(with: Board.track))
+            for index in Board.track.indices {
+                let next = Board.track[(index + 1) % Board.track.count]
+                let point = Board.track[index]
+                #expect(abs(point.row - next.row) <= 1 && abs(point.column - next.column) <= 1)
+            }
+        }
+    }
+
+    @Test func invalidRollsAndUnavailableChoicesLeaveStateIntact() {
+        var game = makeGame()
+        let initial = game
+        #expect(game.roll(0) == nil)
+        #expect(game.roll(7) == nil)
+        #expect(game.move("0-0") == nil)
+        #expect(game == initial)
+        #expect(game.roll(6) == .choose)
+        let pending = game
+        #expect(game.move("2-0") == nil)
+        #expect(game.roll(4) == nil)
+        #expect(game == pending)
+    }
+
+    @Test func noMovePassesToTheNextActiveSeatAndWraps() {
+        var game = makeGame()
+        #expect(game.roll(5) == .passed)
+        #expect(game.turn == .gold)
+        #expect(game.roll(1) == .passed)
+        #expect(game.turn == .coral)
+    }
+
+    @Test func yardExitKeepsTurnAndResolvesChoiceOnce() {
+        var game = makeGame()
+        #expect(game.roll(6) == .choose)
+        #expect(game.legalMoves.count == 4)
+        #expect(game.move("0-1") == .moved(captured: false, reachedHome: false))
+        #expect(game.tokens[1].position == .moving(0))
+        #expect(game.turn == .coral)
+        #expect(game.move("0-1") == nil)
+    }
+
+    @Test func openingTokenCanMakeAForcedMove() {
+        var game = makeGame(mode: .oneTokenOut)
+        #expect(game.roll(4) == .moved(captured: false, reachedHome: false))
+        #expect(game.tokens[0].position == .moving(4))
+        #expect(game.turn == .gold)
+    }
+
+    @Test func sixWithoutALegalMoveStillPasses() {
+        var game = makeGame()
+        for index in 0..<4 { game.tokens[index].position = .moving(52) }
+        #expect(game.roll(6) == .passed)
+        #expect(game.turn == .gold)
+    }
+
+    @Test func trackWrapAndExactHomeEntryWorkForEachSeat() {
+        for seat in Seat.allCases {
+            var game = makeGame(count: 4)
+            game.turn = seat
+            let index = seat.rawValue * 4
+            game.tokens[index].position = .moving(50)
+            #expect(game.roll(1) == .moved(captured: false, reachedHome: false))
+            #expect(Board.point(for: game.tokens[index]) == Board.lane(for: seat)[0])
+        }
+        var game = makeGame(count: 4)
+        game.turn = .indigo
+        game.tokens[12].position = .moving(12)
+        _ = game.roll(1)
+        #expect(Board.trackIndex(for: game.tokens[12]) == 0)
+    }
+
+    @Test func overshootingHomePassesAndExactFinishGivesOneExtraRoll() {
+        var game = makeGame()
+        game.tokens[0].position = .moving(54)
+        #expect(game.roll(3) == .passed)
+        #expect(game.roll(4) == .passed)
+        #expect(game.roll(2) == .moved(captured: false, reachedHome: true))
+        #expect(game.tokens[0].position == .home)
+        #expect(game.turn == .coral)
+        #expect(game.roll(6) == .choose)
+        #expect(!game.legalMoves.contains { $0.id == "0-0" })
+    }
+
+    @Test func captureReturnsTheOpponentToTheirYardAndKeepsTheTurn() {
+        var game = makeGame()
+        game.tokens[0].position = .moving(26)
+        game.tokens[4].position = .moving(1)
+        #expect(game.roll(1) == .moved(captured: true, reachedHome: false))
+        #expect(game.tokens[4].position == .yard)
+        #expect(game.turn == .coral)
+    }
+
+    @Test func safeSquaresProtectOpponents() {
+        var game = makeGame()
+        game.tokens[0].position = .moving(25)
+        game.tokens[4].position = .moving(0)
+        #expect(game.roll(1) == .moved(captured: false, reachedHome: false))
+        #expect(game.tokens[4].position == .moving(0))
+        #expect(game.turn == .gold)
+    }
+
+    @Test func rankingsSkipFinishedPlayersAndRecordTheLastPlace() {
+        var game = makeGame(count: 3)
+        for index in [0, 1, 2, 4, 5, 6] { game.tokens[index].position = .home }
+        game.tokens[3].position = .moving(55)
+        game.tokens[7].position = .moving(55)
+        #expect(game.roll(1) == .placed(.coral))
+        #expect(game.turn == .jade)
+        #expect(game.roll(1) == .finished)
+        #expect(game.standings == [.coral, .jade, .gold])
+        #expect(game.isValidSnapshot)
+        #expect(game.roll(6) == nil)
+        #expect(game.move("2-0") == nil)
+        #expect(Game(setup: game.setup).standings.isEmpty)
+    }
+
+    @Test(arguments: MatchMode.allCases)
+    func seededMatchesFinishAndMaintainValidState(mode: MatchMode) {
+        var game = makeGame(count: 4, mode: mode)
+        var random = SeededRandom(seed: 9876)
+        for action in 0..<5000 where game.phase != .finished {
+            if game.phase == .roll {
+                #expect(game.roll(Int.random(in: 1...6, using: &random)) != nil)
+            }
+            if let token = game.legalMoves.randomElement(using: &random) {
+                #expect(game.move(token.id) != nil)
+            }
+            #expect(game.isValidSnapshot, "Seed 9876, action \(action)")
+        }
+        #expect(game.phase == .finished)
+        #expect(Set(game.standings) == Set(game.setup.seats))
+    }
+
+    private func makeGame(count: Int = 2, mode: MatchMode = .classic) -> Game {
+        Game(setup: MatchSetup(playerCount: count, mode: mode))
+    }
+}
+
+private struct SeededRandom: RandomNumberGenerator {
+    var seed: UInt64
+
+    mutating func next() -> UInt64 {
+        seed = 2862933555777941757 &* seed &+ 3037000493
+        return seed
+    }
+}
