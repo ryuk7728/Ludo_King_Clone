@@ -58,8 +58,8 @@ public enum Board {
 
     public static func yard(for seat: Seat) -> [BoardPoint] {
         (0..<4).map { slot in
-            BoardPoint(1.35 + Double(slot / 2) * 2.3,
-                       1.35 + Double(slot % 2) * 2.3).rotated(for: seat)
+            BoardPoint(1.5 + Double(slot / 2) * 2,
+                       1.5 + Double(slot % 2) * 2).rotated(for: seat)
         }
     }
 
@@ -72,6 +72,23 @@ public enum Board {
             return lane(for: token.seat)[progress - homeEntry]
         case .home:
             return lane(for: token.seat)[5]
+        }
+    }
+
+    public static func movementPath(from start: Token, to end: Token) -> [BoardPoint] {
+        guard start.id == end.id, start.position != end.position else { return [] }
+        guard case let .moving(current) = start.position else { return [point(for: end)] }
+        let destination: Int
+        switch end.position {
+        case .yard: return [point(for: end)]
+        case let .moving(progress): destination = progress
+        case .home: destination = finish
+        }
+        guard destination > current else { return [] }
+        return ((current + 1)...destination).map { progress in
+            var step = start
+            step.position = progress == finish ? .home : .moving(progress)
+            return point(for: step)
         }
     }
 }

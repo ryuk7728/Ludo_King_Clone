@@ -13,9 +13,9 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertTrue(token.waitForExistence(timeout: 5))
         XCTAssertEqual(token.value as? String, "In yard")
         app.buttons["roll-die"].tap()
-        XCTAssertTrue(app.staticTexts["choose-token"].exists)
+        XCTAssertTrue(app.staticTexts["choose-token"].waitForExistence(timeout: 5))
         app.buttons["move-0-0"].tap()
-        XCTAssertEqual(token.value as? String, "On start square")
+        waitForValue("On start square", on: token)
         XCTAssertTrue(app.buttons["roll-die"].isEnabled)
     }
 
@@ -27,7 +27,7 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertEqual(app.buttons["board-token-0-1"].value as? String, "In yard")
 
         app.buttons["roll-die"].tap()
-        XCTAssertTrue(app.buttons["move-0-1"].exists)
+        XCTAssertTrue(app.buttons["move-0-1"].waitForExistence(timeout: 5))
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(app.buttons["move-0-1"].waitForExistence(timeout: 5))
@@ -36,7 +36,7 @@ final class LudoAppUITests: XCTestCase {
         app.buttons["resume-match"].tap()
         XCTAssertTrue(app.buttons["move-0-1"].waitForExistence(timeout: 5))
         app.buttons["move-0-1"].tap()
-        XCTAssertEqual(app.buttons["board-token-0-1"].value as? String, "On start square")
+        waitForValue("On start square", on: app.buttons["board-token-0-1"])
         XCTAssertTrue(app.buttons["roll-die"].isEnabled)
     }
 
@@ -63,8 +63,10 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertLessThan(adjusted.midY, original.midY)
         XCTAssertLessThan(die.frame.midY, originalDie.midY)
         die.tap()
-        app.buttons["board-token-0-0"].tap()
-        XCTAssertEqual(app.buttons["board-token-0-0"].value as? String, "On start square")
+        XCTAssertTrue(app.buttons["move-0-0"].waitForExistence(timeout: 5))
+        let token = app.buttons["board-token-0-0"]
+        token.tap()
+        waitForValue("On start square", on: token)
 
         app.terminate()
         app.launch()
@@ -109,6 +111,13 @@ final class LudoAppUITests: XCTestCase {
         if nearFinish { app.launchArguments.append("--near-finish") }
         app.launch()
         return app
+    }
+
+    private func waitForValue(_ value: String, on element: XCUIElement) {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", value), object: element
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed)
     }
 
     private func startMatch(_ app: XCUIApplication, oneTokenOut: Bool = false) {

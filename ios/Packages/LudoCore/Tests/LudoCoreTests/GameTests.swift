@@ -94,6 +94,17 @@ struct GameTests {
         #expect(Board.trackIndex(for: game.tokens[12]) == 0)
     }
 
+    @Test func animationFollowsTrackCornersAndHomeLaneInOrder() {
+        let start = Token(seat: .coral, slot: 0, position: .moving(3))
+        let corner = Token(seat: .coral, slot: 0, position: .moving(6))
+        #expect(Board.movementPath(from: start, to: corner) == Array(Board.track[4...6]))
+        let approach = Token(seat: .coral, slot: 0, position: .moving(50))
+        let finished = Token(seat: .coral, slot: 0, position: .home)
+        #expect(Board.movementPath(from: approach, to: finished) == Board.lane(for: .coral))
+        let yard = Token(seat: .coral, slot: 0, position: .yard)
+        #expect(Board.movementPath(from: start, to: yard) == [Board.point(for: yard)])
+    }
+
     @Test func overshootingHomePassesAndExactFinishGivesOneExtraRoll() {
         var game = makeGame()
         game.tokens[0].position = .moving(54)

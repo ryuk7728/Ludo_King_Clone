@@ -18,7 +18,7 @@ struct HomeScreen: View {
                 }
                 .padding(.top, 28)
 
-                BoardArtwork(active: Set(Seat.allCases))
+                BoardArtwork()
                     .aspectRatio(1, contentMode: .fit)
                     .frame(maxWidth: 286)
                     .clipShape(RoundedRectangle(cornerRadius: 18))

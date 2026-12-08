@@ -18,7 +18,10 @@ struct MatchScreen: View {
                                          preferences: session.preferences)
                 VStack(spacing: 7) {
                     playerRow(.coral, .jade, height: rowHeight)
-                    PlayBoard(game: game, side: layout.side, onMove: session.move)
+                    PlayBoard(game: game, side: layout.side, motion: session.movingToken,
+                              acceptingMoves: !session.animating) {
+                        session.move($0, reduceMotion: reduceMotion)
+                    }
                     playerRow(.indigo, .gold, height: rowHeight)
                 }
                 .frame(width: layout.side)
@@ -28,6 +31,17 @@ struct MatchScreen: View {
         }
         .padding(.top, 6)
         .padding(.bottom, 6)
+        .background {
+            GeometryReader { proxy in
+                Image("match-background")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped()
+                    .overlay(.black.opacity(0.25))
+            }
+            .ignoresSafeArea()
+        }
         .sheet(isPresented: $showLayout) {
             LayoutSheet(session: session)
         }
@@ -48,6 +62,12 @@ struct MatchScreen: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("match-mode")
             Spacer(minLength: 0)
+            Button(action: session.toggleSound) {
+                Image(systemName: session.soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(session.soundEnabled ? "Mute game sounds" : "Unmute game sounds")
+            .accessibilityIdentifier("match-sound")
             Button {
                 showLayout = true
             } label: {
@@ -75,9 +95,10 @@ struct MatchScreen: View {
         if game.setup.seats.contains(seat) {
             let active = game.turn == seat
             HStack(spacing: 6) {
-                Circle()
-                    .fill(seat.tint)
-                    .frame(width: 10, height: 10)
+                Image(seat.pinAsset)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 23, height: 30)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(game.setup.name(for: seat))
@@ -100,15 +121,18 @@ struct MatchScreen: View {
                 }
                 Spacer(minLength: 0)
                 if active {
-                    Button(action: session.roll) {
-                        Image(systemName: "die.face.\(game.lastRoll ?? 1).fill")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(LudoTheme.ink)
-                            .frame(width: 44, height: 44)
-                            .background(LudoTheme.accent, in: RoundedRectangle(cornerRadius: 10))
+                    Button {
+                        session.roll(reduceMotion: reduceMotion)
+                    } label: {
+                        Image(session.rollFrame.map { "die-roll-\($0)" }
+                              ?? "die-\(session.visibleRoll ?? game.lastRoll ?? 1)")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 45, height: 48)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(game.phase != .roll)
+                    .disabled(game.phase != .roll || session.animating)
                     .accessibilityLabel("Roll dice")
                     .accessibilityValue(game.lastRoll.map { "Last roll \($0)" } ?? "")
                     .accessibilityIdentifier("roll-die")
@@ -116,7 +140,14 @@ struct MatchScreen: View {
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(LudoTheme.panel, in: RoundedRectangle(cornerRadius: 13))
+            .background {
+                Image(seat == .coral || seat == .indigo ? "dice-pad-left" : "dice-pad-right")
+                    .resizable()
+                    .scaledToFill()
+                    .overlay(.black.opacity(active ? 0.44 : 0.58))
+                    .clipped()
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 13)
                 .strokeBorder(active ? seat.tint : LudoTheme.line, lineWidth: active ? 1.5 : 1))
         } else {
@@ -133,7 +164,7 @@ struct MatchScreen: View {
                 HStack(spacing: 10) {
                     ForEach(game.legalMoves) { token in
                         Button {
-                            session.move(token.id)
+                            session.move(token.id, reduceMotion: reduceMotion)
                         } label: {
                             Text("\(token.slot + 1)")
                                 .font(.headline.monospacedDigit())
@@ -142,6 +173,7 @@ struct MatchScreen: View {
                                 .background(token.seat.tint, in: Circle())
                         }
                         .buttonStyle(.plain)
+                        .disabled(session.animating)
                         .accessibilityLabel("Move token \(token.slot + 1)")
                         .accessibilityIdentifier("move-\(token.id)")
                     }
@@ -156,6 +188,9 @@ struct MatchScreen: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, minHeight: 76)
         .padding(.horizontal, 12)
+        .background {
+            Rectangle().fill(LudoTheme.ink.opacity(0.86))
+        }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: game.phase)
     }
 }

@@ -16,10 +16,19 @@ enum LudoTheme {
 extension Seat {
     var tint: Color {
         switch self {
-        case .coral: Color(red: 0.88, green: 0.40, blue: 0.40)
-        case .jade: Color(red: 0.29, green: 0.73, blue: 0.60)
-        case .gold: Color(red: 0.94, green: 0.68, blue: 0.29)
-        case .indigo: Color(red: 0.49, green: 0.56, blue: 0.87)
+        case .coral: Color(red: 0.94, green: 0.11, blue: 0.15)
+        case .jade: Color(red: 0.01, green: 0.65, blue: 0.28)
+        case .gold: Color(red: 1.00, green: 0.86, blue: 0.08)
+        case .indigo: Color(red: 0.15, green: 0.67, blue: 0.95)
+        }
+    }
+
+    var pinAsset: String {
+        switch self {
+        case .coral: "pin-coral"
+        case .jade: "pin-jade"
+        case .gold: "pin-gold"
+        case .indigo: "pin-indigo"
         }
     }
 }

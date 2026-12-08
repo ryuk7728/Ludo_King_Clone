@@ -45,7 +45,7 @@ jobs:
           xcodebuild test -project ios/LudoApp.xcodeproj -scheme LudoApp \
             -destination "platform=iOS Simulator,id=$DEVICE_UDID" \
             -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/iPhone17.xcresult" \
-            CODE_SIGNING_ALLOWED=NO
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
       - name: Retain simulator test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -57,7 +57,7 @@ jobs:
   testflight:
     if: startsWith(github.ref, 'refs/tags/ios-testflight-')
     needs: simulator
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 30
     environment: testflight
     steps:

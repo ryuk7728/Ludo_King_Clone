@@ -2,7 +2,7 @@
 
 Table Ludo is an offline pass-and-play game for two to four players. Choose Classic or **1 Token Out** and continue a saved match after quitting the app. Open **Board layout** during a match to adjust the vertical position and side padding. The app saves those controls locally.
 
-The project targets iOS 26 and the base iPhone 17. The SwiftUI app and its board art are in `ios/LudoApp`. The Swift package owns rules, coordinates, layout math, and saved matches.
+The project targets iOS 26 and the base iPhone 17. The SwiftUI app uses the match board, pins, dice frames, panels, and gameplay effects from the v8.0.0.280 Android preview. The Swift package owns rules, coordinates, layout math, and saved matches.
 
 ## Verify a build
 
@@ -13,7 +13,7 @@ swift test --package-path ios/Packages/LudoCore
 xcrun simctl list devices available
 xcodebuild test -project ios/LudoApp.xcodeproj -scheme LudoApp \
   -destination "platform=iOS Simulator,id=$IPHONE_17_SIMULATOR_UDID" \
-  -resultBundlePath ./iPhone17.xcresult CODE_SIGNING_ALLOWED=NO
+  -resultBundlePath ./iPhone17.xcresult ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 ```
 
 Run the physical-device checklist from the plan on the candidate installed on the base iPhone 17. [iOS port plan](IOS_PORT_PLAN.md)

@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "dice_pad_left.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
