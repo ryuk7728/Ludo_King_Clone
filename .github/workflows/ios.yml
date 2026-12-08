@@ -69,12 +69,13 @@ jobs:
           name: iPhone-17-gameplay
           path: ${{ runner.temp }}/iPhone-17-Gameplay.mp4
           if-no-files-found: error
-      - name: Retain the source recording if editing fails
-        if: failure() && (steps.record.outcome == 'failure' || steps.edit.outcome == 'failure')
+      - name: Retain the source recording for checking the edit
+        if: always() && startsWith(github.ref, 'refs/tags/ios-gameplay-')
         uses: actions/upload-artifact@v4
         with:
           name: iPhone-17-gameplay-source
           retention-days: 2
+          if-no-files-found: ignore
           path: |
             ${{ runner.temp }}/raw-gameplay.mov
             ${{ runner.temp }}/ludo-ui-tests.log

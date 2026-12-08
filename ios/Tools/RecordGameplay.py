@@ -5,6 +5,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+from threading import Event, Thread
 import time
 
 
@@ -19,12 +20,25 @@ def record_gameplay(device: str, directory: Path) -> None:
     subprocess.run(["xcodebuild", "build-for-testing", *project_options], check=True)
     subprocess.run([simctl, "bootstatus", device, "-b"], check=True, timeout=240)
     movie = directory / "raw-gameplay.mov"
-    (directory / "gameplay-start.txt").write_text(str(time.time()), encoding="utf-8")
     recording = subprocess.Popen(
         [simctl, "io", device, "recordVideo", "--codec=h264", str(movie)],
         stdin=subprocess.DEVNULL, start_new_session=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
     )
+    recording_ready = Event()
+
+    def watch_recorder() -> None:
+        assert recording.stdout is not None
+        for line in recording.stdout:
+            if "Recording started" in line and not recording_ready.is_set():
+                (directory / "gameplay-start.txt").write_text(str(time.time()), encoding="utf-8")
+                recording_ready.set()
+            print(line, end="", flush=True)
+
+    Thread(target=watch_recorder, daemon=True).start()
     try:
+        if not recording_ready.wait(timeout=90):
+            raise RuntimeError("The simulator did not confirm that recording started.")
         command = [
             "xcodebuild", "test-without-building", *project_options,
             "-parallel-testing-enabled", "NO",
