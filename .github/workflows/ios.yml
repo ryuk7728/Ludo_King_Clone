@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   simulator:
-    # macos-26 ships Xcode 26 with iPhone 17 simulators; macos-15 is phasing them out
-    runs-on: macos-26
+    # The Intel image includes the iPhone 17 simulator and uses a separate runner pool.
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
