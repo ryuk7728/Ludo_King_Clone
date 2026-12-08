@@ -1,10 +1,12 @@
 package com.vinaykpro.ludoking;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.res.ResourcesCompat;
+import androidx.core.splashscreen.SplashScreen;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -16,16 +18,11 @@ import android.graphics.PorterDuff;
 import android.graphics.drawable.AnimationDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.MediaPlayer;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.util.DisplayMetrics;
+import android.os.Looper;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
-import android.view.WindowManager;
 import android.view.animation.AnticipateInterpolator;
 import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
@@ -40,13 +37,9 @@ import com.bumptech.glide.load.resource.gif.GifDrawable;
 import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.bumptech.glide.request.transition.Transition;
 
-import java.util.Objects;
 
 public class HomeActivity extends AppCompatActivity implements View.OnClickListener {
-    double dpHeight;
-    double dpWidth;
-    double pxWidth;
-    double pxHeight;
+    private int menuWidth;
     MediaPlayer m,clickSoundEffect;
     ConstraintLayout topNavBar,coinAndDiamondBG,settingspopupbg,guestprofilecreateoreditlayout,statisticslayout, passnplaylayout,passnplayclassiclayout,p2layout,p3layout,p4layout,pnpteamuplayout,computerlayout,computerclassiclayout,computerrushmode;
     ObjectAnimator rotateAnimator;
@@ -126,49 +119,28 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
     @SuppressLint({"MissingInflatedId", "ClickableViewAccessibility"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
-        setFullScreen();
         setContentView(R.layout.activity_home);
-        Objects.requireNonNull(getSupportActionBar()).hide();
         initViews();
-        View v = findViewById(R.id.homebackgroundview);
-        ConstraintLayout.LayoutParams bgparams = new ConstraintLayout.LayoutParams((int)pxWidth,(int)(pxHeight+getStatusBarHeight()+60));
-        v.setLayoutParams(bgparams);
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        int navHeight = (int)(pxWidth*0.23518);
-        ConstraintLayout.LayoutParams params = new ConstraintLayout.LayoutParams((int)pxWidth,navHeight);
-        topNavBar.setLayoutParams(params);
-        params = new ConstraintLayout.LayoutParams((int)(pxWidth*0.62222), (int)(navHeight*0.22834));
-        params.topMargin = (int)(navHeight*0.043307f);
-        params.startToStart = R.id.topNavBar;
-        params.topToTop = R.id.topNavBar;
-        params.endToEnd = R.id.topNavBar;
-        coinAndDiamondBG.setLayoutParams(params);
-        params = new ConstraintLayout.LayoutParams((int)(pxWidth*0.32), (int)((pxWidth*0.32)+((pxWidth*0.32)*0.14)));
-        params.topMargin = (int)(pxWidth*0.05);
-        params.leftMargin = (int)(pxWidth*0.15);
-        params.topToBottom = R.id.imageView15;
-        params.startToStart = R.id.root;
-        playonline.setLayoutParams(params);
-        params = new ConstraintLayout.LayoutParams((int)(pxWidth*0.32), (int)((pxWidth*0.32)+((pxWidth*0.32)*0.14)));
-        params.topMargin = (int)(pxWidth*0.05);
-        params.rightMargin = (int)(pxWidth*0.15);
-        params.topToBottom = R.id.imageView15;
-        params.endToEnd = R.id.root;
-        playwithfriends.setLayoutParams(params);
-        params = new ConstraintLayout.LayoutParams((int)(pxWidth*0.32), (int)((pxWidth*0.32)+((pxWidth*0.32)*0.14)));
-        params.leftToLeft = playonline.getId();
-        params.topToBottom = playonline.getId();
-        computer.setLayoutParams(params);
-        params = new ConstraintLayout.LayoutParams((int)(pxWidth*0.32), (int)((pxWidth*0.32)+((pxWidth*0.32)*0.14)));
-        params.rightToRight = playwithfriends.getId();
-        params.topToBottom = playwithfriends.getId();
-        passnplay.setLayoutParams(params);
+        View root = findViewById(R.id.root);
+        GameWindow.configure(this, root, true, () -> resizeMenu(root));
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (exitAppLayout.getVisibility() == View.VISIBLE) {
+                    exitNoBtn.callOnClick();
+                } else {
+                    exitgamebtn.callOnClick();
+                }
+            }
+        });
 
         if(isMusicOn) {
             m = MediaPlayer.create(this, R.raw.music);
-            m.setLooping(true);
-            m.start();
+            if (m != null) {
+                m.setLooping(true);
+            }
             stgsmusiconoffbtn.setImageDrawable(ResourcesCompat.getDrawable(getResources(),R.drawable.musicon,null));
         } else { stgsmusiconoffbtn.setImageDrawable(ResourcesCompat.getDrawable(getResources(),R.drawable.musicoff,null)); }
 
@@ -177,7 +149,6 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
         } else { stgssoundonoffbtn.setImageDrawable(ResourcesCompat.getDrawable(getResources(),R.drawable.soundoff,null)); }
 
         clickSoundEffect = MediaPlayer.create(this,R.raw.click);
-        clickSoundEffect.seekTo(0);
 
         ImageView imageView = findViewById(R.id.imageView15);
         Glide.with(this)
@@ -398,6 +369,7 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
         exitgamebtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
+                exitAppLayout.animate().setListener(null).cancel();
                 exitAppLayout.setScaleX(0.0f);exitAppLayout.setScaleY(0.0f);
                 exitAppLayout.setVisibility(View.VISIBLE);
                 exitAppLayout.animate().scaleX(1.0f).scaleY(1.0f).setInterpolator(new OvershootInterpolator()).setDuration(200).setListener(new AnimatorListenerAdapter() {
@@ -421,13 +393,10 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
         exitNoBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                exitAppLayout.animate().scaleX(0.0f).scaleY(0.0f).setInterpolator(new AnticipateInterpolator()).setDuration(200).setListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        super.onAnimationEnd(animation);
-                        exitAppLayout.setVisibility(View.GONE);
-                    }
-                }).start();
+                exitAppLayout.animate().setListener(null).cancel();
+                exitAppLayout.animate().scaleX(0).scaleY(0)
+                        .setInterpolator(new AnticipateInterpolator()).setDuration(200)
+                        .withEndAction(() -> exitAppLayout.setVisibility(View.GONE)).start();
             }
         });
         settingsbtn.setOnTouchListener(clickEffect);
@@ -542,15 +511,20 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
                 {
                     sharedPreferences.edit().putBoolean("music",false).apply();
                     isMusicOn = false;
-                    m.stop();
-                    m.release();
+                    if (m != null) {
+                        m.release();
+                        m = null;
+                    }
                     stgsmusiconoffbtn.setImageDrawable(ResourcesCompat.getDrawable(getResources(),R.drawable.musicoff,null));
                 } else {
                     giveClickSound();
                     sharedPreferences.edit().putBoolean("music",true).apply();
                     isMusicOn = true;
                     m = MediaPlayer.create(HomeActivity.this,R.raw.music);
-                    m.start();
+                    if (m != null) {
+                        m.setLooping(true);
+                        m.start();
+                    }
                     stgsmusiconoffbtn.setImageDrawable(ResourcesCompat.getDrawable(getResources(),R.drawable.musicon,null));
                 }
             }
@@ -825,8 +799,6 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
 
 
         // setting listeners for pnp classic layout
-        ConstraintLayout.LayoutParams thisparams = (ConstraintLayout.LayoutParams) passnplayclassiclayout.getLayoutParams();
-        thisparams.height = (int)(pxHeight+getStatusBarHeight()+60);
 
         //passnplayclassiclayout.setOnTouchListener(opaqueLayout);
         passnplayclassiclayout.setOnClickListener(hideEditTextOnClick);
@@ -1576,8 +1548,6 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
         p4pname6.setOnClickListener(editTextOnClick);
 
         // setting listeners for pnpteamup layout views
-        thisparams = (ConstraintLayout.LayoutParams) pnpteamuplayout.getLayoutParams();
-        thisparams.height = (int)(pxHeight+getStatusBarHeight()+60);
 
         pnpteamuplayout.setOnTouchListener(opaqueLayout);
         pnpteamuplayout.setOnClickListener(hideEditTextOnClick);
@@ -1977,7 +1947,7 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void giveClickSound() {
-        if(isSoundOn) {
+        if (isSoundOn && clickSoundEffect != null) {
             clickSoundEffect.seekTo(0);
             clickSoundEffect.start();
         }
@@ -1990,12 +1960,7 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
         isMusicOn = sharedPreferences.getBoolean("music",true);
         isSoundOn = sharedPreferences.getBoolean("sound",true);
 
-        DisplayMetrics displayMetrics = getResources().getDisplayMetrics();
-        onedp = displayMetrics.density;
-        dpHeight = displayMetrics.heightPixels/displayMetrics.density;
-        dpWidth = displayMetrics.widthPixels/displayMetrics.density;
-        pxWidth = displayMetrics.widthPixels;
-        pxHeight = displayMetrics.heightPixels-getStatusBarHeight();
+        onedp = getResources().getDisplayMetrics().density;
         topNavBar = findViewById(R.id.topNavBar);
         coinAndDiamondBG = findViewById(R.id.coinndiamondbg);
         diamondscount1 = findViewById(R.id.textView2);
@@ -2206,7 +2171,7 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
 
 
         nointernet = findViewById(R.id.nointernet);
-        nointernethandler = new Handler();
+        nointernethandler = new Handler(Looper.getMainLooper());
         nointernetrunnable = new Runnable() {
             @Override
             public void run() {
@@ -2224,34 +2189,41 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
         };
     }
 
-    void setFullScreen() {
-        if(Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            requestWindowFeature(Window.FEATURE_NO_TITLE);
-            getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            View dview = getWindow().getDecorView();
-            int uiOptions = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-            dview.setSystemUiVisibility(uiOptions);
-        } else {
-            View dview = getWindow().getDecorView();
-            int uiOptions = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-            dview.setSystemUiVisibility(uiOptions);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                WindowInsetsController insetsController = getWindow().getInsetsController();
-                if(insetsController !=null) {
-                    insetsController.hide(WindowInsets.Type.navigationBars());
-                    insetsController.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                }
-            }
-
+    private void resizeMenu(View root) {
+        int width = root.getWidth() - root.getPaddingLeft() - root.getPaddingRight();
+        if (width <= 0 || width == menuWidth) {
+            return;
         }
-    }
-    public float getStatusBarHeight() {
-        int result = 0;
-        int resourceId = getResources().getIdentifier("status_bar_height", "dimen", "android");
-        if (resourceId > 0) {
-            result = getResources().getDimensionPixelSize(resourceId);
-        }
-        return result;
+        menuWidth = width;
+        int navHeight = (int)(width*0.23518);
+        ConstraintLayout.LayoutParams params = new ConstraintLayout.LayoutParams(width,navHeight);
+        topNavBar.setLayoutParams(params);
+        params = new ConstraintLayout.LayoutParams((int)(width*0.62222), (int)(navHeight*0.22834));
+        params.topMargin = (int)(navHeight*0.043307f);
+        params.startToStart = R.id.topNavBar;
+        params.topToTop = R.id.topNavBar;
+        params.endToEnd = R.id.topNavBar;
+        coinAndDiamondBG.setLayoutParams(params);
+        params = new ConstraintLayout.LayoutParams((int)(width*0.32), (int)((width*0.32)+((width*0.32)*0.14)));
+        params.topMargin = (int)(width*0.05);
+        params.leftMargin = (int)(width*0.15);
+        params.topToBottom = R.id.imageView15;
+        params.startToStart = R.id.root;
+        playonline.setLayoutParams(params);
+        params = new ConstraintLayout.LayoutParams((int)(width*0.32), (int)((width*0.32)+((width*0.32)*0.14)));
+        params.topMargin = (int)(width*0.05);
+        params.rightMargin = (int)(width*0.15);
+        params.topToBottom = R.id.imageView15;
+        params.endToEnd = R.id.root;
+        playwithfriends.setLayoutParams(params);
+        params = new ConstraintLayout.LayoutParams((int)(width*0.32), (int)((width*0.32)+((width*0.32)*0.14)));
+        params.leftToLeft = playonline.getId();
+        params.topToBottom = playonline.getId();
+        computer.setLayoutParams(params);
+        params = new ConstraintLayout.LayoutParams((int)(width*0.32), (int)((width*0.32)+((width*0.32)*0.14)));
+        params.rightToRight = playwithfriends.getId();
+        params.topToBottom = playwithfriends.getId();
+        passnplay.setLayoutParams(params);
     }
 
     void showNoInternet() {
@@ -2263,273 +2235,65 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     @Override
-    public void onBackPressed() {
-        if(exitAppLayout.getVisibility()==View.VISIBLE) {
-            exitNoBtn.callOnClick();
-        } else {
-            exitgamebtn.callOnClick();
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            GameWindow.hideSystemBars(getWindow());
         }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        if (isMusicOn) {
+        if (m != null && m.isPlaying()) {
             m.pause();
+        }
+        if (clickSoundEffect != null && clickSoundEffect.isPlaying()) {
+            clickSoundEffect.pause();
         }
     }
 
     @Override
-    public void onClick(View view) {
-        SharedPreferences.Editor editor = sharedPreferences.edit();
-        Drawable d;
-        switch (view.getId())
-        {
-            case R.id.p1:
-                setProfilePic(1);
-                editor.putInt("dp",1);
-                editor.apply();
-                break;
-            case R.id.p2:
-                setProfilePic(2);
-                editor.putInt("dp",2);
-                editor.apply();
-                break;
-            case R.id.p3:
-                setProfilePic(3);
-                editor.putInt("dp",3);
-                editor.apply();
-                break;
-            case R.id.p4:
-                setProfilePic(4);
-                editor.putInt("dp",4);
-                editor.apply();
-                break;
-            case R.id.p5layout:
-                setProfilePic(5);
-                editor.putInt("dp",5);
-                editor.apply();
-                break;
-            case R.id.p6layout:
-                setProfilePic(6);
-                editor.putInt("dp",6);
-                editor.apply();
-                break;
-            case R.id.p7layout:
-                setProfilePic(7);
-                editor.putInt("dp",7);
-                editor.apply();
-                break;
-            case R.id.p8layout:
-                setProfilePic(8);
-                editor.putInt("dp",8);
-                editor.apply();
-                break;
-            case R.id.p9layout:
-                setProfilePic(9);
-                editor.putInt("dp",9);
-                editor.apply();
-                break;
-            case R.id.p10layout:
-                setProfilePic(10);
-                editor.putInt("dp",10);
-                editor.apply();
-                break;
-            case R.id.p11layout:
-                setProfilePic(11);
-                editor.putInt("dp",11);
-                editor.apply();
-                break;
-            case R.id.p12layout:
-                setProfilePic(12);
-                editor.putInt("dp",12);
-                editor.apply();
-                break;
-            case R.id.p13layout:
-                setProfilePic(13);
-                editor.putInt("dp",12);
-                editor.apply();
-                break;
-            case R.id.p14layout:
-                setProfilePic(14);
-                editor.putInt("dp",14);
-                editor.apply();
-                break;
-            case R.id.p15layout:
-                setProfilePic(15);
-                editor.putInt("dp",15);
-                editor.apply();
-                break;
-            case R.id.p16layout:
-                setProfilePic(16);
-                editor.putInt("dp",16);
-                editor.apply();
-                break;
-            case R.id.p17layout:
-                setProfilePic(17);
-                editor.putInt("dp",17);
-                editor.apply();
-                break;
-            case R.id.p18layout:
-                setProfilePic(18);
-                editor.putInt("dp",18);
-                editor.apply();
-                break;
-            case R.id.p19layout:
-                setProfilePic(19);
-                editor.putInt("dp",19);
-                editor.apply();
-                break;
-            case R.id.p20layout:
-                setProfilePic(20);
-                editor.putInt("dp",20);
-                editor.apply();
-                break;
-            case R.id.p21layout:
-                setProfilePic(21);
-                editor.putInt("dp",21);
-                editor.apply();
-                break;
-            case R.id.p22layout:
-                setProfilePic(22);
-                editor.putInt("dp",22);
-                editor.apply();
-                break;
-            case R.id.p23layout:
-                setProfilePic(23);
-                editor.putInt("dp",23);
-                editor.apply();
-                break;
-            case R.id.p24layout:
-                setProfilePic(24);
-                editor.putInt("dp",24);
-                editor.apply();
-                break;
-            case R.id.p25layout:
-                setProfilePic(25);
-                editor.putInt("dp",25);
-                editor.apply();
-                break;
-            case R.id.p26layout:
-                setProfilePic(26);
-                editor.putInt("dp",26);
-                editor.apply();
-                break;
-            case R.id.p27layout:
-                setProfilePic(27);
-                editor.putInt("dp",27);
-                editor.apply();
-                break;
-            case R.id.p28layout:
-                setProfilePic(28);
-                editor.putInt("dp",28);
-                editor.apply();
-                break;
-            case R.id.p29layout:
-                setProfilePic(29);
-                editor.putInt("dp",29);
-                editor.apply();
-                break;
-            case R.id.p30layout:
-                setProfilePic(30);
-                editor.putInt("dp",30);
-                editor.apply();
-                break;
-            case R.id.p31layout:
-                setProfilePic(31);
-                editor.putInt("dp",31);
-                editor.apply();
-                break;
-            case R.id.p32layout:
-                setProfilePic(32);
-                editor.putInt("dp",32);
-                editor.apply();
-                break;
-            case R.id.p33layout:
-                setProfilePic(33);
-                editor.putInt("dp",32);
-                editor.apply();
-                break;
-            case R.id.p34layout:
-                setProfilePic(34);
-                editor.putInt("dp",34);
-                editor.apply();
-                break;
-            case R.id.p35layout:
-                setProfilePic(35);
-                editor.putInt("dp",35);
-                editor.apply();
-                break;
-            case R.id.p36layout:
-                setProfilePic(36);
-                editor.putInt("dp",36);
-                editor.apply();
-                break;
-            case R.id.p37layout:
-                setProfilePic(37);
-                editor.putInt("dp",37);
-                editor.apply();
-                break;
-            case R.id.p38layout:
-                setProfilePic(38);
-                editor.putInt("dp",38);
-                editor.apply();
-                break;
-            case R.id.p39layout:
-                setProfilePic(39);
-                editor.putInt("dp",39);
-                editor.apply();
-                break;
-            case R.id.p40layout:
-                setProfilePic(40);
-                editor.putInt("dp",40);
-                editor.apply();
-                break;
-            case R.id.p41layout:
-                setProfilePic(41);
-                editor.putInt("dp",41);
-                editor.apply();
-                break;
-            case R.id.p42layout:
-                setProfilePic(42);
-                editor.putInt("dp",42);
-                editor.apply();
-                break;
-            case R.id.p43layout:
-                setProfilePic(43);
-                editor.putInt("dp",43);
-                editor.apply();
-                break;
-            case R.id.p44layout:
-                setProfilePic(44);
-                editor.putInt("dp",44);
-                editor.apply();
-                break;
-            case R.id.p45layout:
-                setProfilePic(45);
-                editor.putInt("dp",45);
-                editor.apply();
-                break;
-            case R.id.p46layout:
-                setProfilePic(46);
-                editor.putInt("dp",46);
-                editor.apply();
-                break;
-            case R.id.p47layout:
-                setProfilePic(47);
-                editor.putInt("dp",47);
-                editor.apply();
-                break;
-            case R.id.p48layout:
-                setProfilePic(48);
-                editor.putInt("dp",48);
-                editor.apply();
-                break;
-            default:
-                setProfilePic(0);
-                editor.putInt("dp",0);
-                editor.apply();
+    protected void onDestroy() {
+        nointernethandler.removeCallbacksAndMessages(null);
+        if (rotateAnimator != null) {
+            rotateAnimator.cancel();
         }
+        if (m != null) {
+            m.release();
+        }
+        if (clickSoundEffect != null) {
+            clickSoundEffect.release();
+        }
+        super.onDestroy();
+    }
+
+    private static final int[] PROFILE_OPTIONS = {
+        R.id.p1, R.id.p2, R.id.p3, R.id.p4,
+        R.id.p5layout, R.id.p6layout, R.id.p7layout, R.id.p8layout,
+        R.id.p9layout, R.id.p10layout, R.id.p11layout, R.id.p12layout,
+        R.id.p13layout, R.id.p14layout, R.id.p15layout, R.id.p16layout,
+        R.id.p17layout, R.id.p18layout, R.id.p19layout, R.id.p20layout,
+        R.id.p21layout, R.id.p22layout, R.id.p23layout, R.id.p24layout,
+        R.id.p25layout, R.id.p26layout, R.id.p27layout, R.id.p28layout,
+        R.id.p29layout, R.id.p30layout, R.id.p31layout, R.id.p32layout,
+        R.id.p33layout, R.id.p34layout, R.id.p35layout, R.id.p36layout,
+        R.id.p37layout, R.id.p38layout, R.id.p39layout, R.id.p40layout,
+        R.id.p41layout, R.id.p42layout, R.id.p43layout, R.id.p44layout,
+        R.id.p45layout, R.id.p46layout, R.id.p47layout, R.id.p48layout,
+    };
+
+    @Override
+    public void onClick(View view) {
+        int selection = 0;
+        for (int i = 0; i < PROFILE_OPTIONS.length; i++) {
+            if (view.getId() == PROFILE_OPTIONS[i]) {
+                selection = i + 1;
+                break;
+            }
+        }
+        setProfilePic(selection);
+        sharedPreferences.edit().putInt("dp", selection).apply();
     }
 
     void setProfilePic(int i) {
@@ -2691,10 +2455,8 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     protected void onResume() {
         super.onResume();
-        if(isMusicOn) {
-            if(!m.isPlaying()) {
-                m.start();
-            }
+        if (isMusicOn && m != null && !m.isPlaying()) {
+            m.start();
         }
     }
 }

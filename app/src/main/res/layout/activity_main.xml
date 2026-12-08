@@ -741,7 +741,7 @@
         android:background="@drawable/dice_pad_right"
         android:backgroundTintMode="add"
         app:layout_constraintBottom_toTopOf="@+id/relativeLayout"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toEndOf="@id/relativeLayout"
         app:layout_constraintWidth_percent="0.3">
 
         <ImageView
@@ -763,7 +763,7 @@
         android:background="@drawable/dice_pad_left"
         android:backgroundTintMode="add"
         app:layout_constraintBottom_toTopOf="@+id/relativeLayout"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintStart_toStartOf="@id/relativeLayout"
         app:layout_constraintWidth_percent="0.3">
 
         <ImageView
@@ -785,7 +785,7 @@
         android:layout_marginEnd="15dp"
         android:background="@drawable/dice_pad_right"
         android:backgroundTintMode="add"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toEndOf="@id/relativeLayout"
         app:layout_constraintTop_toBottomOf="@+id/relativeLayout"
         app:layout_constraintWidth_percent="0.3">
 
@@ -807,7 +807,7 @@
         android:layout_marginTop="5dp"
         android:background="@drawable/dice_pad_left"
         android:backgroundTintMode="add"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintStart_toStartOf="@id/relativeLayout"
         app:layout_constraintTop_toBottomOf="@+id/relativeLayout"
         app:layout_constraintWidth_percent="0.3">
 
@@ -829,18 +829,6 @@
         app:layout_constraintStart_toEndOf="@+id/bleftdicebg"
         app:layout_constraintTop_toTopOf="@+id/bleftdicebg"
         app:srcCompat="@drawable/arrow_dice_hint_right" />
-
-    <EditText
-        android:id="@+id/editTextNumber"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="50dp"
-        android:ems="10"
-        android:inputType="number"
-        android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
         android:id="@+id/pname1"
@@ -1484,7 +1472,7 @@
                     android:layout_height="0dp"
                     android:layout_marginStart="10dp"
                     android:fontFamily="@font/rcbold"
-                    android:gravity="center"
+                    android:gravity="center_vertical|start"
                     android:shadowColor="#000000"
                     android:shadowRadius="5"
                     android:text="Player 1"
@@ -1504,7 +1492,7 @@
                     android:layout_height="0dp"
                     android:layout_marginStart="10dp"
                     android:fontFamily="@font/rcbold"
-                    android:gravity="center"
+                    android:gravity="center_vertical|start"
                     android:shadowColor="#000000"
                     android:shadowRadius="5"
                     android:text="Player 2"
@@ -1524,7 +1512,7 @@
                     android:layout_height="0dp"
                     android:layout_marginStart="10dp"
                     android:fontFamily="@font/rcbold"
-                    android:gravity="center"
+                    android:gravity="center_vertical|start"
                     android:shadowColor="#000000"
                     android:shadowRadius="5"
                     android:text="Player 4"
@@ -1544,7 +1532,7 @@
                     android:layout_height="0dp"
                     android:layout_marginStart="10dp"
                     android:fontFamily="@font/rcbold"
-                    android:gravity="center"
+                    android:gravity="center_vertical|start"
                     android:shadowColor="#000000"
                     android:shadowRadius="5"
                     android:text="Player 3"

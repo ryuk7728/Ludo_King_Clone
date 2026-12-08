@@ -5,18 +5,10 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/homebg"
     android:elevation="10dp"
     android:visibility="visible"
     tools:context=".HomeActivity">
-
-    <View
-        android:id="@+id/homebackgroundview"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/homebg"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
 
     <ImageView
         android:id="@+id/imageView142"
@@ -2530,7 +2522,7 @@
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:fontFamily="@font/rcbold"
-            android:gravity="center_vertical"
+            android:gravity="center"
             android:text="Guest8666"
             android:textAlignment="center"
             android:textColor="#000000"
@@ -4976,7 +4968,7 @@
         android:layout_width="60dp"
         android:layout_height="0dp"
         android:fontFamily="@font/rcbold"
-        android:gravity="center_vertical"
+        android:gravity="center"
         android:paddingTop="10dp"
         android:text="OK"
         android:textAlignment="center"
