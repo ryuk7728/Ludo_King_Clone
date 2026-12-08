@@ -813,119 +813,10 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
         });
 
         pnpclassicplaybtn.setOnTouchListener(clickEffect);
-        pnpclassicplaybtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                boolean bot1,bot2,bot3,bot4,bot5,bot6;
-                bot1=bot2=bot3=bot4=bot5=bot6=false;
-                if(currentplayermode==3) {
-                    bot1 = isP3bot1Active;
-                    bot2 = isP3bot2Active;
-                    bot3 = isP3bot3Active;
-                } else if(currentplayermode>=4){
-                    bot1 = isP4bot1Active;
-                    bot2 = isP4bot2Active;
-                    bot3 = isP4bot3Active;
-                    bot4 = isP4bot4Active;
-                    bot5 = isP4bot5Active;
-                    bot6 = isP4bot6Active;
-                }
-                if(currentplayermode==2) {
-                    String colour = isP2L1True?"blue":"red";
-                    Intent i = new Intent(HomeActivity.this,MainActivity.class);
-                    i.putExtra("type", pnpgametype);
-                    i.putExtra("nop",2);
-                    i.putExtra("color",colour); // in case of 2 players it is main color of 3rd section.
-                    i.putExtra("player3name",p2l1player1name.getText().toString());
-                    i.putExtra("player2name",p2l1player2name.getText().toString());
-                    i.putExtra("normalPiece",tokenNormal);
-                    startActivity(i);
-                    overridePendingTransition(0,0);
-                } else if(currentplayermode==3) {
-                    String[] colours = {"blue","red","green","yellow"};
-                    String calculatedpname1="1",calculatedpname2="2",calculatedpname3="3";
-                    switch (getThisPlayerNameIndex(colours[getLeftOverColour()],colours[p3l1value-1])) {
-                        case 1:
-                            calculatedpname1=p3player1name.getText().toString();
-                            break;
-                        case 2:
-                            calculatedpname2=p3player1name.getText().toString();
-                            break;
-                        case 3:
-                            calculatedpname3=p3player1name.getText().toString();
-                            break;
-                    }
-                    switch (getThisPlayerNameIndex(colours[getLeftOverColour()],colours[p3l2value-1])) {
-                        case 1:
-                            calculatedpname1=p3player2name.getText().toString();
-                            break;
-                        case 2:
-                            calculatedpname2=p3player2name.getText().toString();
-                            break;
-                        case 3:
-                            calculatedpname3=p3player2name.getText().toString();
-                            break;
-                    }
-                    switch (getThisPlayerNameIndex(colours[getLeftOverColour()],colours[p3l3value-1])) {
-                        case 1:
-                            calculatedpname1=p3player3name.getText().toString();
-                            break;
-                        case 2:
-                            calculatedpname2=p3player3name.getText().toString();
-                            break;
-                        case 3:
-                            calculatedpname3=p3player3name.getText().toString();
-                            break;
-                    }
-                    /*calculatedpname1=p3player1name.getText().toString();
-                    calculatedpname2=p3player2name.getText().toString();
-                    calculatedpname3=p3player3name.getText().toString();*/
-                    Intent i = new Intent(HomeActivity.this,MainActivity.class);
-                    i.putExtra("type", pnpgametype);
-                    i.putExtra("nop",3);
-                    i.putExtra("color",colours[getLeftOverColour()]); // in case of 3 players it is left over color placed at 4th section.
-                    i.putExtra("player1name",calculatedpname1);
-                    i.putExtra("player2name",calculatedpname2);
-                    i.putExtra("player3name",calculatedpname3);
-                    i.putExtra("player1color",colours[p3l1value-1]);
-                    i.putExtra("player2color",colours[p3l2value-1]);
-                    i.putExtra("player3color",colours[p3l3value-1]);
-                    i.putExtra("normalPiece",tokenNormal);
-                    i.putExtra("player1bot",bot1);
-                    i.putExtra("player2bot",bot2);
-                    i.putExtra("player3bot",bot3);
-                    i.putExtra("player4bot",bot4);
-                    i.putExtra("player5bot",bot5);
-                    i.putExtra("player6bot",bot6);
-                    startActivity(i);
-                    overridePendingTransition(0,0);
-                    //Toast.makeText(HomeActivity.this, colours[getLeftOverColour()], Toast.LENGTH_SHORT).show();
-                } else if(currentplayermode==4) {
-                    Intent i = new Intent(HomeActivity.this,MainActivity.class);
-                    i.putExtra("type", pnpgametype);
-                    i.putExtra("nop",4);
-                    i.putExtra("color","blue");
-                    i.putExtra("player1name",p4pname2.getText().toString());
-                    i.putExtra("player2name",p4pname3.getText().toString());
-                    i.putExtra("player3name",p4pname1.getText().toString());
-                    i.putExtra("player4name",p4pname4.getText().toString());
-                    i.putExtra("normalPiece",tokenNormal);
-                    i.putExtra("player1bot",bot1);
-                    i.putExtra("player2bot",bot2);
-                    i.putExtra("player3bot",bot3);
-                    i.putExtra("player4bot",bot4);
-                    i.putExtra("player5bot",bot5);
-                    i.putExtra("player6bot",bot6);
-                    startActivity(i);
-                    overridePendingTransition(0,0);
-                } else {
-                    showNoInternet();
-                }
-            }
-        });
+        pnpclassicplaybtn.setOnClickListener(view -> startPassAndPlay(false));
 
         pnpclassicplay1tknout.setOnTouchListener(clickEffect);
-        pnpclassicplay1tknout.setOnClickListener(noInternetOnClick);
+        pnpclassicplay1tknout.setOnClickListener(view -> startPassAndPlay(true));
 
         p2pbg.setOnTouchListener(clickEffect);
         p3pbg.setOnTouchListener(clickEffect);
@@ -2224,6 +2115,117 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
         params.rightToRight = playwithfriends.getId();
         params.topToBottom = playwithfriends.getId();
         passnplay.setLayoutParams(params);
+    }
+
+    private void startPassAndPlay(boolean oneTokenOut) {
+            boolean bot1,bot2,bot3,bot4,bot5,bot6;
+            bot1=bot2=bot3=bot4=bot5=bot6=false;
+            if(currentplayermode==3) {
+                bot1 = isP3bot1Active;
+                bot2 = isP3bot2Active;
+                bot3 = isP3bot3Active;
+            } else if(currentplayermode>=4){
+                bot1 = isP4bot1Active;
+                bot2 = isP4bot2Active;
+                bot3 = isP4bot3Active;
+                bot4 = isP4bot4Active;
+                bot5 = isP4bot5Active;
+                bot6 = isP4bot6Active;
+            }
+            if(currentplayermode==2) {
+                String colour = isP2L1True?"blue":"red";
+                Intent i = new Intent(HomeActivity.this,MainActivity.class);
+                i.putExtra("type", pnpgametype);
+                i.putExtra("nop",2);
+                i.putExtra("color",colour); // in case of 2 players it is main color of 3rd section.
+                i.putExtra("player3name",p2l1player1name.getText().toString());
+                i.putExtra("player2name",p2l1player2name.getText().toString());
+                i.putExtra("normalPiece",tokenNormal);
+                i.putExtra("oneTokenOut", oneTokenOut);
+                startActivity(i);
+                overridePendingTransition(0,0);
+            } else if(currentplayermode==3) {
+                String[] colours = {"blue","red","green","yellow"};
+                String calculatedpname1="1",calculatedpname2="2",calculatedpname3="3";
+                switch (getThisPlayerNameIndex(colours[getLeftOverColour()],colours[p3l1value-1])) {
+                    case 1:
+                        calculatedpname1=p3player1name.getText().toString();
+                        break;
+                    case 2:
+                        calculatedpname2=p3player1name.getText().toString();
+                        break;
+                    case 3:
+                        calculatedpname3=p3player1name.getText().toString();
+                        break;
+                }
+                switch (getThisPlayerNameIndex(colours[getLeftOverColour()],colours[p3l2value-1])) {
+                    case 1:
+                        calculatedpname1=p3player2name.getText().toString();
+                        break;
+                    case 2:
+                        calculatedpname2=p3player2name.getText().toString();
+                        break;
+                    case 3:
+                        calculatedpname3=p3player2name.getText().toString();
+                        break;
+                }
+                switch (getThisPlayerNameIndex(colours[getLeftOverColour()],colours[p3l3value-1])) {
+                    case 1:
+                        calculatedpname1=p3player3name.getText().toString();
+                        break;
+                    case 2:
+                        calculatedpname2=p3player3name.getText().toString();
+                        break;
+                    case 3:
+                        calculatedpname3=p3player3name.getText().toString();
+                        break;
+                }
+                /*calculatedpname1=p3player1name.getText().toString();
+                calculatedpname2=p3player2name.getText().toString();
+                calculatedpname3=p3player3name.getText().toString();*/
+                Intent i = new Intent(HomeActivity.this,MainActivity.class);
+                i.putExtra("type", pnpgametype);
+                i.putExtra("nop",3);
+                i.putExtra("color",colours[getLeftOverColour()]); // in case of 3 players it is left over color placed at 4th section.
+                i.putExtra("player1name",calculatedpname1);
+                i.putExtra("player2name",calculatedpname2);
+                i.putExtra("player3name",calculatedpname3);
+                i.putExtra("player1color",colours[p3l1value-1]);
+                i.putExtra("player2color",colours[p3l2value-1]);
+                i.putExtra("player3color",colours[p3l3value-1]);
+                i.putExtra("normalPiece",tokenNormal);
+                i.putExtra("oneTokenOut", oneTokenOut);
+                i.putExtra("player1bot",bot1);
+                i.putExtra("player2bot",bot2);
+                i.putExtra("player3bot",bot3);
+                i.putExtra("player4bot",bot4);
+                i.putExtra("player5bot",bot5);
+                i.putExtra("player6bot",bot6);
+                startActivity(i);
+                overridePendingTransition(0,0);
+                //Toast.makeText(HomeActivity.this, colours[getLeftOverColour()], Toast.LENGTH_SHORT).show();
+            } else if(currentplayermode==4) {
+                Intent i = new Intent(HomeActivity.this,MainActivity.class);
+                i.putExtra("type", pnpgametype);
+                i.putExtra("nop",4);
+                i.putExtra("color","blue");
+                i.putExtra("player1name",p4pname2.getText().toString());
+                i.putExtra("player2name",p4pname3.getText().toString());
+                i.putExtra("player3name",p4pname1.getText().toString());
+                i.putExtra("player4name",p4pname4.getText().toString());
+                i.putExtra("normalPiece",tokenNormal);
+                i.putExtra("oneTokenOut", oneTokenOut);
+                i.putExtra("player1bot",bot1);
+                i.putExtra("player2bot",bot2);
+                i.putExtra("player3bot",bot3);
+                i.putExtra("player4bot",bot4);
+                i.putExtra("player5bot",bot5);
+                i.putExtra("player6bot",bot6);
+                startActivity(i);
+                overridePendingTransition(0,0);
+            } else {
+                showNoInternet();
+            }
     }
 
     void showNoInternet() {

@@ -228,6 +228,30 @@ public class AndroidPortTest {
         }
     }
 
+    @Test
+    public void oneTokenOutStartsEachPlayerWithATokenOnItsStartSquare() {
+        Context app = ApplicationProvider.getApplicationContext();
+        Intent match = new Intent(app, MainActivity.class)
+                .putExtra("nop", 2).putExtra("type", 1).putExtra("color", "blue")
+                .putExtra("normalPiece", true).putExtra("oneTokenOut", true)
+                .putExtra("player2name", "Second").putExtra("player3name", "First");
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(match)) {
+            waitFor(scenario, activity -> activity.d.canRoll());
+            scenario.onActivity(activity -> {
+                for (MainActivity.Piece piece : activity.bp) {
+                    assertEquals(piece == activity.bp.get(0), piece.isAlive);
+                }
+                assertTrue(activity.gp.get(0).isAlive);
+                assertFalse(activity.gp.get(1).isAlive);
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertTrue(activity.bp.get(0).isAlive);
+                assertTrue(activity.gp.get(0).isAlive);
+            });
+        }
+    }
+
     private void verifyBoard(int mode, int count, int activePieces) {
         try (ActivityScenario<MainActivity> scenario = launchMatch(mode, count)) {
             waitFor(scenario, activity -> activity.d.canRoll() && activity.ludoBoard.getWidth() > 0);

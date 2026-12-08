@@ -162,6 +162,7 @@ public class MainActivity extends AppCompatActivity {
     private Player currentPlayer;
     private boolean foreground;
     private boolean matchStarted;
+    private boolean oneTokenOut;
     private boolean gameOver;
     private boolean settlingTurn;
     private int lastDiceFace = 1;
@@ -1319,6 +1320,7 @@ public class MainActivity extends AppCompatActivity {
         isPLayer4Bot = extras.getBoolean("player4bot");
 
         normalPiece = extras.getBoolean("normalPiece");
+        oneTokenOut = extras.getBoolean("oneTokenOut");
 
         gametype = extras.getInt("type"); // 1.classic , 2.teamup , 3.quick , 4.computer
 
@@ -1947,6 +1949,11 @@ public class MainActivity extends AppCompatActivity {
                 List<Piece> pieces = getPiecesByColor(player.color);
                 pieces.get(0).putOnBoard();
                 pieces.get(1).putOnBoard();
+            }
+            placePieces();
+        } else if (oneTokenOut) {
+            for (Player player : players) {
+                getPiecesByColor(player.color).get(0).putOnBoard();
             }
             placePieces();
         }
