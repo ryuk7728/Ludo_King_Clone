@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.lifecycle.Lifecycle;
@@ -13,6 +14,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
+
+import com.google.android.material.slider.Slider;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -36,6 +39,7 @@ public class AndroidPortTest {
         Context app = ApplicationProvider.getApplicationContext();
         assertTrue(app.getSharedPreferences("LudoModUser", Context.MODE_PRIVATE).edit()
                 .putBoolean("logged", true).putString("username", "Test Guest")
+                .remove(MainActivity.BOARD_PADDING_PREF).remove(MainActivity.BOARD_POSITION_PREF)
                 .putBoolean("sound", false).putBoolean("music", false).commit());
     }
 
@@ -249,6 +253,122 @@ public class AndroidPortTest {
                 assertTrue(activity.bp.get(0).isAlive);
                 assertTrue(activity.gp.get(0).isAlive);
             });
+        }
+    }
+
+    @Test
+    public void boardLayoutMovesTheWholeMatchAndPreservesTokenTaps() {
+        Context app = ApplicationProvider.getApplicationContext();
+        Intent match = new Intent(app, MainActivity.class)
+                .putExtra("nop", 2).putExtra("type", 1).putExtra("color", "blue")
+                .putExtra("normalPiece", true).putExtra("oneTokenOut", true)
+                .putExtra("player2name", "Second").putExtra("player3name", "First");
+        AtomicInteger firstSize = new AtomicInteger();
+        AtomicInteger firstTop = new AtomicInteger();
+        AtomicInteger diceOffset = new AtomicInteger();
+        AtomicInteger labelOffset = new AtomicInteger();
+        AtomicInteger adjustedSize = new AtomicInteger();
+
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(match)) {
+            waitFor(scenario, activity -> activity.d.canRoll() && activity.ludoBoard.getWidth() > 0);
+            scenario.onActivity(activity -> {
+                View frame = activity.findViewById(R.id.relativeLayout);
+                firstTop.set(frame.getTop());
+                firstSize.set(activity.ludoBoard.getWidth());
+                diceOffset.set(activity.findViewById(R.id.trightdicebg).getTop() - frame.getTop());
+                labelOffset.set(activity.playername2.getTop() - frame.getTop());
+
+                openBoardLayout(activity);
+                activity.boardLayoutDialog.<Slider>findViewById(R.id.board_vertical_position).setValue(15);
+                activity.boardLayoutDialog.<Slider>findViewById(R.id.board_side_padding).setValue(28);
+            });
+            waitFor(scenario, activity -> activity.ludoBoard.getWidth() < firstSize.get());
+            scenario.onActivity(activity -> {
+                View frame = activity.findViewById(R.id.relativeLayout);
+                adjustedSize.set(activity.ludoBoard.getWidth());
+                assertTrue("The board should move higher", frame.getTop() < firstTop.get());
+                assertEquals(adjustedSize.get(), activity.ludoBoard.getHeight());
+                assertEquals(diceOffset.get(), activity.findViewById(R.id.trightdicebg).getTop() - frame.getTop());
+                assertEquals(labelOffset.get(), activity.playername2.getTop() - frame.getTop());
+                int left = frame.getLeft() - activity.completeBackground.getPaddingLeft();
+                int right = activity.completeBackground.getWidth()
+                        - activity.completeBackground.getPaddingRight() - frame.getRight();
+                assertTrue(left > 0 && Math.abs(left - right) <= 1);
+                assertEquals(15, activity.sharedPreferences.getInt(MainActivity.BOARD_POSITION_PREF, -1));
+                assertEquals(28, activity.sharedPreferences.getInt(MainActivity.BOARD_PADDING_PREF, -1));
+                activity.boardLayoutDialog.dismiss();
+            });
+            waitFor(scenario, activity -> activity.d.canRoll());
+            roll(scenario, 6);
+            waitFor(scenario, activity -> activity.bp.get(0).isClickable);
+            scenario.onActivity(activity -> {
+                MainActivity.Piece piece = activity.bp.get(0);
+                assertEquals(piece.startPosition, piece.currBlock);
+                float expectedX = (float) (activity.dx[piece.currBlock] * adjustedSize.get() / 100)
+                        + activity.pushXForPieces;
+                float expectedY = (float) (activity.dy[piece.currBlock] * adjustedSize.get() / 100)
+                        - activity.pushYForPieces;
+                assertEquals(expectedX, piece.piece.getTranslationX(), 0.5f);
+                assertEquals(expectedY, piece.piece.getTranslationY(), 0.5f);
+                tapToken(activity, piece.piece);
+            });
+            waitFor(scenario, activity -> activity.bp.get(0).numberOfSteps == 6 && activity.d.canRoll());
+        }
+    }
+
+    @Test
+    public void boardLayoutLoadsSavedSettingsInANewMatchAndCanReset() {
+        Context app = ApplicationProvider.getApplicationContext();
+        assertTrue(app.getSharedPreferences("LudoModUser", Context.MODE_PRIVATE).edit()
+                .putInt(MainActivity.BOARD_POSITION_PREF, 15)
+                .putInt(MainActivity.BOARD_PADDING_PREF, 28).commit());
+        AtomicInteger savedSize = new AtomicInteger();
+        AtomicInteger savedTop = new AtomicInteger();
+
+        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 2)) {
+            waitFor(scenario, activity -> activity.d.canRoll() && activity.ludoBoard.getWidth() > 0);
+            scenario.onActivity(activity -> {
+                View frame = activity.findViewById(R.id.relativeLayout);
+                savedSize.set(activity.ludoBoard.getWidth());
+                savedTop.set(frame.getTop());
+                openBoardLayout(activity);
+                assertEquals(15f, activity.boardLayoutDialog.<Slider>findViewById(R.id.board_vertical_position)
+                        .getValue(), 0f);
+                assertEquals(28f, activity.boardLayoutDialog.<Slider>findViewById(R.id.board_side_padding)
+                        .getValue(), 0f);
+                activity.boardLayoutDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
+                        .performClick();
+            });
+            waitFor(scenario, activity -> activity.ludoBoard.getWidth() > savedSize.get());
+            scenario.onActivity(activity -> {
+                assertTrue(activity.findViewById(R.id.relativeLayout).getTop() > savedTop.get());
+                assertEquals(BoardLayout.CENTER, activity.sharedPreferences.getInt(MainActivity.BOARD_POSITION_PREF, -1));
+                assertEquals(BoardLayout.DEFAULT_PADDING_DP,
+                        activity.sharedPreferences.getInt(MainActivity.BOARD_PADDING_PREF, -1));
+            });
+        }
+    }
+
+    private void openBoardLayout(MainActivity activity) {
+        assertTrue(activity.ingamemenubtn.performClick());
+        assertTrue(activity.findViewById(R.id.board_layout_menu_item).performClick());
+        assertNotNull(activity.boardLayoutDialog);
+    }
+
+    private void tapToken(MainActivity activity, View token) {
+        int[] location = new int[2];
+        token.getLocationInWindow(location);
+        float x = location[0] + token.getWidth() / 2f;
+        float y = location[1] + token.getHeight() / 2f;
+        long time = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0);
+        MotionEvent up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, y, 0);
+        try {
+            assertTrue(activity.dispatchTouchEvent(down));
+            assertTrue(activity.dispatchTouchEvent(up));
+        } finally {
+            down.recycle();
+            up.recycle();
         }
     }
 

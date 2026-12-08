@@ -5,6 +5,7 @@ import static android.view.View.GONE;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.constraintlayout.widget.ConstraintLayout;
@@ -30,6 +31,7 @@ import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.Window;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
@@ -44,6 +46,8 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.resource.gif.GifDrawable;
 import com.bumptech.glide.request.target.DrawableImageViewTarget;
 import com.bumptech.glide.request.transition.Transition;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.slider.Slider;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -52,8 +56,15 @@ import java.util.List;
 import java.util.Random;
 
 public class MainActivity extends AppCompatActivity {
+    static final String BOARD_PADDING_PREF = "board_side_padding_dp";
+    static final String BOARD_POSITION_PREF = "board_vertical_position";
+
     DisplayMetrics displayMetrics;
     private int boardSize;
+    private RelativeLayout boardFrame;
+    private int boardSidePaddingDp;
+    private int boardVerticalPosition;
+    AlertDialog boardLayoutDialog;
     ImageView ludoBoard,redHomeBlink,red1activecircle,red2activecircle,red3activecircle,red4activecircle;
     View step1,step2,step3,step4,step5,step6;
     ConstraintLayout completeBackground,redpiece1,redpiece2,redpiece3,redpiece4,greenpiece1,greenpiece2,greenpiece3,greenpiece4,bluepiece1,bluepiece2,bluepiece3,bluepiece4,yellowpiece1,yellowpiece2,yellowpiece3,yellowpiece4;
@@ -1045,7 +1056,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         boolean canRoll() {
-            return foreground && matchStarted && !gameOver && pendingTurn == null
+            return foreground && matchStarted && !gameOver && boardLayoutDialog == null && pendingTurn == null
                     && !isRolling && (isDiceClickable || isDiceMovableExtraChance);
         }
 
@@ -1331,8 +1342,7 @@ public class MainActivity extends AppCompatActivity {
 
         reddicevalue = greendicevalue = bluedicevalue = yellowdicevalue = 0;
 
-        resizeBoard(fitBoard(getResources().getDisplayMetrics().widthPixels,
-                getResources().getDisplayMetrics().heightPixels));
+        layoutBoard(displayMetrics.widthPixels, displayMetrics.heightPixels);
 
         if (nop == 2) {
             winnerlistp3layout.setVisibility(GONE);
@@ -1489,6 +1499,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+        findViewById(R.id.board_layout_menu_item).setOnClickListener(view -> showBoardLayout());
 
         menuremoveplayersbtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -1994,7 +2005,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void scheduleBot() {
         globalHandler.removeCallbacks(botTurn);
-        if (foreground && !gameOver && currentPlayer != null && currentPlayer.isBot) {
+        if (foreground && !gameOver && boardLayoutDialog == null
+                && currentPlayer != null && currentPlayer.isBot) {
             globalHandler.postDelayed(botTurn, 150);
         }
     }
@@ -2084,6 +2096,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (boardLayoutDialog != null) {
+            boardLayoutDialog.setOnDismissListener(null);
+            boardLayoutDialog.dismiss();
+        }
         stopEverything();
         if (diceRollSound != null) {
             diceRollSound.release();
@@ -2307,6 +2323,10 @@ public class MainActivity extends AppCompatActivity {
     void initViews()
     {
         sharedPreferences = getSharedPreferences("LudoModUser",MODE_PRIVATE);
+        boardSidePaddingDp = BoardLayout.sidePadding(
+                sharedPreferences.getInt(BOARD_PADDING_PREF, BoardLayout.DEFAULT_PADDING_DP));
+        boardVerticalPosition = BoardLayout.verticalPosition(
+                sharedPreferences.getInt(BOARD_POSITION_PREF, BoardLayout.CENTER));
 
         botwins= sharedPreferences.getInt("botwins",0);
         botloses=sharedPreferences.getInt("botloses",0);
@@ -2317,6 +2337,7 @@ public class MainActivity extends AppCompatActivity {
         isMusicOn = sharedPreferences.getBoolean("music",false);
 
         completeBackground = findViewById(R.id.activitybg);
+        boardFrame = findViewById(R.id.relativeLayout);
         displayMetrics = getResources().getDisplayMetrics();
         ludoBoard = findViewById(R.id.imageView);
         red1activecircle = findViewById(R.id.red1activecircle);
@@ -2484,9 +2505,67 @@ public class MainActivity extends AppCompatActivity {
 
     }
 
-    private int fitBoard(int width, int height) {
-        int controls = Math.round(172 * displayMetrics.density);
-        return Math.min(width, Math.max(height / 2, height - controls));
+    private void showBoardLayout() {
+        ingamemenuitemslayout.setVisibility(GONE);
+        if (matchStarted) {
+            settlePendingTurn();
+        }
+        if (gameOver) {
+            return;
+        }
+        globalHandler.removeCallbacks(botTurn);
+
+        View controls = getLayoutInflater().inflate(R.layout.dialog_board_layout, null);
+        Slider position = controls.findViewById(R.id.board_vertical_position);
+        Slider padding = controls.findViewById(R.id.board_side_padding);
+        position.setValue(boardVerticalPosition);
+        padding.setValue(boardSidePaddingDp);
+        position.setLabelFormatter(value -> {
+            int offset = Math.round(value) - BoardLayout.CENTER;
+            if (offset == 0) {
+                return getString(R.string.board_position_centered);
+            }
+            return getString(offset < 0 ? R.string.board_position_up : R.string.board_position_down,
+                    Math.abs(offset) * 2);
+        });
+        padding.setLabelFormatter(value -> getString(R.string.board_padding_value, Math.round(value)));
+        position.addOnChangeListener((slider, value, fromUser) ->
+                saveBoardLayout(Math.round(value), boardSidePaddingDp));
+        padding.addOnChangeListener((slider, value, fromUser) ->
+                saveBoardLayout(boardVerticalPosition, Math.round(value)));
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.board_layout_title)
+                .setView(controls)
+                .setNeutralButton(R.string.board_layout_reset, null)
+                .setPositiveButton(R.string.board_layout_done, null)
+                .create();
+        boardLayoutDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            boardLayoutDialog = null;
+            scheduleBot();
+        });
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setGravity(Gravity.BOTTOM);
+            window.setDimAmount(0.12f);
+        }
+        dialog.show();
+        if (window != null) {
+            GameWindow.hideSystemBars(window);
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
+            position.setValue(BoardLayout.CENTER);
+            padding.setValue(BoardLayout.DEFAULT_PADDING_DP);
+        });
+    }
+
+    private void saveBoardLayout(int position, int sidePaddingDp) {
+        boardVerticalPosition = position;
+        boardSidePaddingDp = sidePaddingDp;
+        sharedPreferences.edit().putInt(BOARD_POSITION_PREF, position)
+                .putInt(BOARD_PADDING_PREF, sidePaddingDp).apply();
+        resizeBoardToWindow();
     }
 
     private void resizeBoard(int size) {
@@ -2503,6 +2582,11 @@ public class MainActivity extends AppCompatActivity {
         int bubbleSize = Math.round(blockSize * 1.3f);
         for (View bubble : new View[]{step1, step2, step3, step4, step5, step6}) {
             bubble.setLayoutParams(new RelativeLayout.LayoutParams(bubbleSize, bubbleSize));
+        }
+        if (animatorSets != null) {
+            for (AnimatorSet animation : animatorSets) {
+                animation.cancel();
+            }
         }
 
         for (int i = 0; i < dy.length; i++) {
@@ -2556,8 +2640,10 @@ public class MainActivity extends AppCompatActivity {
         p3exitbox.getLayoutParams().width = (int) (total * 0.985);
         p4exitbox.getLayoutParams().width = (int) (total * 0.985);
 
+        for (TextView name : new TextView[]{playername1, playername2, playername3, playername4}) {
+            name.getLayoutParams().width = (int) total;
+        }
         if(gametype!=4) {
-            playername1.getLayoutParams().width = (int) (total);
             playername1.getLayoutParams().height = (int) (total);
             playername1.setRotation(90);
             playername1.setGravity(Gravity.BOTTOM);
@@ -2567,7 +2653,6 @@ public class MainActivity extends AppCompatActivity {
             playername2.setRotation(180);
             ((ConstraintLayout.LayoutParams)playername2.getLayoutParams()).topMargin =  (int) (30 * displayMetrics.density);
 
-            playername4.getLayoutParams().width = (int) (total);
             playername4.getLayoutParams().height = (int) (total);
             playername4.setRotation(-90);
             playername4.setGravity(Gravity.BOTTOM);
@@ -2624,7 +2709,32 @@ public class MainActivity extends AppCompatActivity {
                 - completeBackground.getPaddingRight();
         int height = completeBackground.getHeight() - completeBackground.getPaddingTop()
                 - completeBackground.getPaddingBottom();
-        resizeBoard(fitBoard(width, height));
+        if (width > 0 && height > 0) {
+            layoutBoard(width, height);
+        }
+    }
+
+    private void layoutBoard(int width, int height) {
+        // Leave room above for the dice and below for the dice panel and match menu.
+        int topClearance = dp(98);
+        int bottomClearance = dp(137);
+        int framePadding = boardFrame.getPaddingTop() + boardFrame.getPaddingBottom();
+        int size = BoardLayout.boardSize(width, height, dp(boardSidePaddingDp), dp(260),
+                topClearance + bottomClearance + framePadding);
+        resizeBoard(size);
+        int topMargin = BoardLayout.topMargin(height, size + framePadding, topClearance,
+                bottomClearance, boardVerticalPosition);
+        ConstraintLayout.LayoutParams params =
+                (ConstraintLayout.LayoutParams) boardFrame.getLayoutParams();
+        if (params.verticalBias != 0f || params.topMargin != topMargin) {
+            params.verticalBias = 0f;
+            params.topMargin = topMargin;
+            boardFrame.setLayoutParams(params);
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * displayMetrics.density);
     }
 
     private void placePieces() {

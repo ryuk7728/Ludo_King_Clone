@@ -1,4 +1,14 @@
 <resources>
     <string name="app_name">Ludo King Clone by Vinaykpro</string>
     <string name="profilenote">*Your country name &amp; Flag will be shown to other players when you play online multiplayer</string>
+    <string name="match_menu">Match menu</string>
+    <string name="board_layout_title">Board layout</string>
+    <string name="board_vertical_position_label">Vertical position</string>
+    <string name="board_side_padding_label">Side padding</string>
+    <string name="board_position_centered">Centered</string>
+    <string name="board_position_up">%1$d%% up</string>
+    <string name="board_position_down">%1$d%% down</string>
+    <string name="board_padding_value">%1$d dp</string>
+    <string name="board_layout_reset">Reset to default</string>
+    <string name="board_layout_done">Done</string>
 </resources>
