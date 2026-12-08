@@ -38,14 +38,48 @@ jobs:
               sys.exit("The runner has no available base iPhone 17 simulator")
           print(f"udid={max(matches)[1]}")
           PY
-      - name: Run iPhone 17 UI tests
+      - name: Run iPhone 17 UI tests and record gameplay
         env:
           DEVICE_UDID: ${{ steps.device.outputs.udid }}
         run: |
+          xcrun simctl bootstatus "$DEVICE_UDID" -b
+          python3 -c 'import time; print(time.time())' > "$RUNNER_TEMP/gameplay-start.txt"
+          xcrun simctl io "$DEVICE_UDID" recordVideo --codec=h264 "$RUNNER_TEMP/raw-gameplay.mov" &
+          RECORDING_PID=$!
+          stop_recording() {
+            kill -INT "$RECORDING_PID" 2>/dev/null || true
+            wait "$RECORDING_PID" || true
+          }
+          trap stop_recording EXIT
           xcodebuild test -project ios/LudoApp.xcodeproj -scheme LudoApp \
             -destination "platform=iOS Simulator,id=$DEVICE_UDID" \
             -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/iPhone17.xcresult" \
-            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/ludo-ui-tests.log"
+          stop_recording
+          trap - EXIT
+      - name: Edit the gameplay highlights
+        id: edit
+        run: |
+          swift ios/Tools/MakeGameplayClip.swift "$(cat "$RUNNER_TEMP/gameplay-start.txt")" \
+            "$RUNNER_TEMP/ludo-ui-tests.log" "$RUNNER_TEMP/raw-gameplay.mov" \
+            "$RUNNER_TEMP/iPhone-17-Gameplay.mp4"
+      - name: Publish the verified gameplay clip
+        uses: actions/upload-artifact@v4
+        with:
+          name: iPhone-17-gameplay
+          path: ${{ runner.temp }}/iPhone-17-Gameplay.mp4
+          if-no-files-found: error
+      - name: Retain the source recording if editing fails
+        if: failure() && steps.edit.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: iPhone-17-gameplay-source
+          retention-days: 2
+          path: |
+            ${{ runner.temp }}/raw-gameplay.mov
+            ${{ runner.temp }}/ludo-ui-tests.log
+            ${{ runner.temp }}/gameplay-start.txt
       - name: Retain simulator test results
         if: always()
         uses: actions/upload-artifact@v4

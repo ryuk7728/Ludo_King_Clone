@@ -105,6 +105,35 @@ final class LudoAppUITests: XCTestCase {
         }
     }
 
+    func testGameplayVideo() {
+        let app = launch(rolls: "6,4")
+        startMatch(app)
+        let die = app.buttons["roll-die"]
+        let token = app.buttons["board-token-0-0"]
+
+        markVideo("normal-start")
+        Thread.sleep(forTimeInterval: 0.7)
+        die.tap()
+        XCTAssertTrue(app.buttons["move-0-0"].waitForExistence(timeout: 5))
+        token.tap()
+        waitForValue("On start square", on: token)
+        die.tap()
+        waitForValue("On the board", on: token)
+        Thread.sleep(forTimeInterval: 1.2)
+        markVideo("normal-end")
+
+        app.terminate()
+        let finalTurn = launch(rolls: "1", nearFinish: true)
+        let finalDie = finalTurn.buttons["roll-die"]
+        XCTAssertTrue(finalDie.waitForExistence(timeout: 5))
+        markVideo("win-start")
+        Thread.sleep(forTimeInterval: 0.8)
+        finalDie.tap()
+        XCTAssertTrue(finalTurn.staticTexts["match-results"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2.8)
+        markVideo("win-end")
+    }
+
     private func launch(rolls: String, nearFinish: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--test-session=\(UUID().uuidString)", "--rolls=\(rolls)"]
@@ -118,6 +147,10 @@ final class LudoAppUITests: XCTestCase {
             predicate: NSPredicate(format: "value == %@", value), object: element
         )
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed)
+    }
+
+    private func markVideo(_ type: String) {
+        print("LUDO_VIDEO \(type) \(Date().timeIntervalSince1970)")
     }
 
     private func startMatch(_ app: XCUIApplication, oneTokenOut: Bool = false) {
