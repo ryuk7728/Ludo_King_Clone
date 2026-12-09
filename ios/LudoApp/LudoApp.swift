@@ -85,14 +85,14 @@ final class GameSession {
         defaults = preferencesStore
         soundEnabled = directory == support && (defaults.object(forKey: "match.sound") as? Bool ?? true)
         musicEnabled = directory == support && (defaults.object(forKey: "menu.music") as? Bool ?? true)
-        #if DEBUG
-        if recordDemoAudio { soundEnabled = true }
-        #endif
         store = MatchStore(file: directory.appending(path: "match.json"))
         preferences = BoardPreferences(
             vertical: defaults.object(forKey: "board.vertical") as? Double ?? BoardPreferences.defaults.vertical,
             padding: defaults.object(forKey: "board.padding") as? Double ?? BoardPreferences.defaults.padding
         )
+        #if DEBUG
+        if recordDemoAudio { soundEnabled = true }
+        #endif
         do {
             game = try store.load()
         } catch {
@@ -118,6 +118,13 @@ final class GameSession {
             updateMusic()
             playSound(.start)
         }
+    }
+
+    func removePlayer(_ seat: Seat) {
+        settleAnimation()
+        guard var next = game, next.removePlayer(seat), persist(next) else { return }
+        game = next
+        notice = nil
     }
 
     func resume() {

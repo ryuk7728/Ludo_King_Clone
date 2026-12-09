@@ -93,6 +93,16 @@ public struct Game: Codable, Equatable, Sendable {
     public internal(set) var phase: TurnPhase
     public internal(set) var standings: [Seat]
     public internal(set) var lastRoll: Int?
+    private var withdrawn: [Seat]?
+    public var playingSeats: [Seat] { setup.seats.filter { !(withdrawn ?? []).contains($0) } }
+    public var canRemovePlayer: Bool { playingSeats.count > 2 && standings.isEmpty && phase != .finished }
+
+    public mutating func removePlayer(_ seat: Seat) -> Bool {
+        guard canRemovePlayer, playingSeats.contains(seat) else { return false }
+        withdrawn = (withdrawn ?? []) + [seat]
+        if turn == seat { advance() }
+        return true
+    }
 
     public init(setup: MatchSetup) {
         self.setup = setup
@@ -149,10 +159,10 @@ public struct Game: Codable, Equatable, Sendable {
         if reachedHome && hasFinished(turn) {
             let player = turn
             standings.append(player)
-            let remaining = setup.seats.filter { !standings.contains($0) }
-            if setup.rules == .team, standings.contains(teammate(of: player)) {
-                let winners = standings.filter { $0 == player || $0 == teammate(of: player) }
-                standings = winners + setup.seats.filter { !winners.contains($0) }
+            let remaining = playingSeats.filter { !standings.contains($0) }
+            if setup.rules == .team && (standings.contains(teammate(of: player)) || remaining.count == 1) {
+                let winners = [player, teammate(of: player)].filter(playingSeats.contains)
+                standings = winners + playingSeats.filter { !winners.contains($0) }
                 phase = .finished
                 return .finished
             }
@@ -175,7 +185,7 @@ public struct Game: Codable, Equatable, Sendable {
     }
 
     private func canCapture(_ seat: Seat) -> Bool {
-        seat != turn && (setup.rules != .team || seat != teammate(of: turn))
+        playingSeats.contains(seat) && seat != turn && (setup.rules != .team || seat != teammate(of: turn))
     }
 
     private func hasFinished(_ seat: Seat) -> Bool {
@@ -227,14 +237,14 @@ public struct Game: Codable, Equatable, Sendable {
         let order = setup.seats
         let index = order.firstIndex(of: turn)!
         let rotated = Array(order[(index + 1)...]) + Array(order[...index])
-        turn = rotated.first { !standings.contains($0) }!
+        turn = rotated.first { playingSeats.contains($0) && !standings.contains($0) }!
         phase = .roll
     }
 
     var isValidSnapshot: Bool {
         guard (2...4).contains(setup.names.count), setup.names.allSatisfy({ !$0.isEmpty && $0.count <= 24 }),
-              setup.seats.contains(turn), Set(standings).count == standings.count,
-              standings.allSatisfy(setup.seats.contains),
+              playingSeats.count >= 2, playingSeats.contains(turn), Set(standings).count == standings.count,
+              standings.allSatisfy(playingSeats.contains),
               lastRoll.map({ (1...6).contains($0) }) ?? true else { return false }
         let expected = Set(setup.seats.flatMap { seat in
             (0..<4).map { "\(seat.rawValue)-\($0)" }
@@ -247,21 +257,20 @@ public struct Game: Codable, Equatable, Sendable {
             return true
         }) else { return false }
         if phase == .finished && setup.rules == .team {
-            guard standings.count == 4 else { return false }
-            return standings[1] == teammate(of: standings[0]) && standings[1] == turn &&
-                hasFinished(standings[0]) && hasFinished(standings[1])
+            guard Set(standings) == Set(playingSeats), standings.first == turn, hasFinished(turn) else { return false }
+            return hasFinished(teammate(of: turn)) || playingSeats.filter({ !hasFinished($0) }).count == 1
         }
         let finishers = phase == .finished ? Array(standings.dropLast()) : standings
-        let homeSeats = setup.seats.filter(hasFinished)
+        let homeSeats = playingSeats.filter(hasFinished)
         guard Set(finishers) == Set(homeSeats) else { return false }
         switch phase {
         case .finished:
-            return standings.count == setup.seats.count && finishers.last == turn
+            return standings.count == playingSeats.count && finishers.last == turn
         case .roll:
-            return standings.count < setup.seats.count - 1 && !standings.contains(turn)
+            return standings.count < playingSeats.count - 1 && !standings.contains(turn)
         case let .choose(roll):
             return (1...6).contains(roll) && roll == lastRoll && !legalMoves.isEmpty &&
-                standings.count < setup.seats.count - 1 && !standings.contains(turn)
+                standings.count < playingSeats.count - 1 && !standings.contains(turn)
         }
     }
 }

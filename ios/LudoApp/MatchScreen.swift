@@ -7,12 +7,14 @@ struct MatchScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var showLayout = false
+    @State private var editingLayout = false
+    @State private var showMenu = false
+    @State private var removing: Seat?
     private var botTurn: Bool { game.setup.computers.contains(game.turn) }
-    private var botReady: Bool { botTurn && scenePhase == .active && !session.animating && !showLayout }
+    private var botReady: Bool { botTurn && scenePhase == .active && !session.animating && !showLayout && !showMenu && removing == nil }
 
     var body: some View {
         VStack(spacing: 4) {
-            header
             GeometryReader { proxy in
                 let rowHeight = min(60, max(44, proxy.size.width * 0.13))
                 let positions = (0..<4).map { Seat.allCases[(game.setup.firstSeat.rawValue + $0) % 4] }
@@ -30,7 +32,17 @@ struct MatchScreen: View {
                 .frame(width: layout.side)
                 .position(x: proxy.size.width / 2, y: proxy.size.height / 2 + layout.offset)
             }
-            turnControls
+            HStack {
+                Button {
+                    session.click()
+                    showMenu = true
+                } label: {
+                    Image("match-menu").resizable().scaledToFit().frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Game menu").accessibilityIdentifier("game-menu")
+                turnControls
+                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+            }.padding(.horizontal, 12)
         }
         .padding(.top, 6)
         .padding(.bottom, 6)
@@ -51,44 +63,37 @@ struct MatchScreen: View {
             if let move = game.computerMove { session.move(move, reduceMotion: reduceMotion) }
             else { session.roll(reduceMotion: reduceMotion) }
         }
+        .sheet(isPresented: $showMenu, onDismiss: {
+            if editingLayout { editingLayout = false; showLayout = true }
+        }) {
+            VStack(spacing: 16) {
+                Text(game.setup.rules == .classic ? game.setup.mode.title : game.setup.rules.rawValue).font(.headline)
+                Button("Board layout") { showMenu = false; editingLayout = true }
+                    .accessibilityIdentifier("board-layout")
+                Button(session.soundEnabled ? "Mute game sounds" : "Enable game sounds") { session.toggleSound() }
+                if game.canRemovePlayer {
+                    Menu("Remove player") {
+                        ForEach(game.playingSeats, id: \.self) { seat in
+                            Button(game.setup.name(for: seat)) { removing = seat }
+                        }
+                    }
+                }
+                Button("Save and leave") { showMenu = false; session.home() }
+                Button("Resume") { showMenu = false }
+            }
+            .frame(maxWidth: .infinity).presentationDetents([.medium])
+            .confirmationDialog("Remove this player from the match?", isPresented: Binding(
+                get: { removing != nil }, set: { if !$0 { removing = nil } }
+            ), presenting: removing) { seat in
+                Button("Remove " + game.setup.name(for: seat), role: .destructive) {
+                    session.removePlayer(seat)
+                    removing = nil
+                }
+            }
+        }
         .sheet(isPresented: $showLayout) {
             LayoutSheet(session: session)
         }
-    }
-
-    private var header: some View {
-        HStack(spacing: 10) {
-            Button(action: session.home) {
-                Image(systemName: "chevron.left")
-                    .font(.headline)
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Home")
-            .accessibilityIdentifier("leave-match")
-            Spacer(minLength: 0)
-            Text(game.setup.rules == .classic ? game.setup.mode.title : game.setup.rules.rawValue)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("match-mode")
-            Spacer(minLength: 0)
-            Button(action: session.toggleSound) {
-                Image(systemName: session.soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel(session.soundEnabled ? "Mute game sounds" : "Unmute game sounds")
-            .accessibilityIdentifier("match-sound")
-            Button {
-                showLayout = true
-            } label: {
-                Label("Layout", systemImage: "slider.horizontal.3")
-                    .font(.subheadline.weight(.semibold))
-                    .labelStyle(.iconOnly)
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("Board layout")
-            .accessibilityIdentifier("board-layout")
-        }
-        .padding(.horizontal, 12)
     }
 
     private func playerRow(_ left: Seat, _ right: Seat, height: Double) -> some View {
@@ -101,7 +106,7 @@ struct MatchScreen: View {
 
     @ViewBuilder
     private func panel(_ seat: Seat, isLeft: Bool, height: CGFloat) -> some View {
-        if game.setup.seats.contains(seat) {
+        if game.playingSeats.contains(seat) {
             let active = game.turn == seat
             let width = height * 192 / 104
             HStack(spacing: 2) {

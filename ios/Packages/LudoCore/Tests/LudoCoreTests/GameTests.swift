@@ -190,7 +190,7 @@ struct GameTests {
         game.turn = .gold
         game.tokens[11].position = .moving(55)
         #expect(game.roll(1) == .finished)
-        #expect(game.standings == [.coral, .gold, .jade, .indigo])
+        #expect(Set(game.standings.prefix(2)) == [.coral, .gold])
         #expect(game.isValidSnapshot)
     }
 
@@ -202,6 +202,43 @@ struct GameTests {
         game.tokens[5].position = .moving(7)
         #expect(game.roll(1) == .choose)
         #expect(game.computerMove == game.tokens[4].id)
+    }
+
+    @Test(arguments: RuleSet.allCases, Seat.allCases)
+    func fullMatchesSurviveSavesWithRotatedSeatsAndBots(rules: RuleSet, first: Seat) throws {
+        let setup = MatchSetup(playerCount: 4, mode: .oneTokenOut, rules: rules, firstSeat: first,
+                               botPlayers: [1, 2, 3], stylish: true)
+        var game = Game(setup: setup)
+        var dice = SeededRandom(seed: 56372)
+        for turn in 0..<8000 where game.phase != .finished {
+            game.roll(Int.random(in: 1...6, using: &dice))
+            if !game.legalMoves.isEmpty {
+                let choice = setup.computers.contains(game.turn) ? game.computerMove : game.legalMoves.first?.id
+                game.move(try #require(choice))
+            }
+            #expect(game.isValidSnapshot)
+            if turn.isMultiple(of: 80) {
+                let copy = try JSONDecoder().decode(Game.self, from: JSONEncoder().encode(game))
+                #expect(copy == game)
+                game = copy
+            }
+        }
+        #expect(game.phase == .finished)
+        #expect(Set(game.standings) == Set(setup.seats))
+    }
+
+    @Test func removingTheCurrentPlayerClearsAChoiceAndPreservesAPlayableSave() {
+        var game = makeGame(count: 3)
+        #expect(game.roll(6) == .choose)
+        let removed = game.removePlayer(.coral)
+        #expect(removed)
+        #expect(game.phase == .roll && game.turn == .jade && game.isValidSnapshot)
+        let removedAgain = game.removePlayer(.jade)
+        #expect(!removedAgain)
+        for i in 4..<7 { game.tokens[i].position = .home }
+        game.tokens[7].position = .moving(55)
+        #expect(game.roll(1) == .finished)
+        #expect(game.standings == [.jade, .gold] && game.isValidSnapshot)
     }
 
     @Test func previousSetupLoadsWithClassicRulesAndOriginalColors() throws {

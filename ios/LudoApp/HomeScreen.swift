@@ -172,7 +172,7 @@ struct ResultsScreen: View {
                 Image("congratsscrolliconwinnerlist").resizable().scaledToFit().accessibilityHidden(true)
                 Text("Match results").font(.title.bold()).accessibilityIdentifier("match-results")
                 ForEach(Array(game.standings.enumerated()), id: \.element) { index, seat in
-                    let place = game.setup.rules == .team ? index / 2 + 1 : index + 1
+                    let place = game.setup.rules == .team ? (seat.rawValue % 2 == game.turn.rawValue % 2 ? 1 : 2) : index + 1
                     HStack {
                         if place <= 3 {
                             Image("listwinner\(place)crown").resizable().scaledToFit().frame(width: 38, height: 42)

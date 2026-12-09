@@ -12,13 +12,14 @@ struct PlayBoard: View {
     var body: some View {
         let cell = side / Double(Board.gridSize)
         let legal = Set(game.legalMoves.map(\.id))
-        let groups = Dictionary(grouping: game.tokens, by: Board.point(for:))
+        let tokens = game.tokens.filter { game.playingSeats.contains($0.seat) }
+        let groups = Dictionary(grouping: tokens, by: Board.point(for:))
         let turns = (3 - game.setup.firstSeat.rawValue)
         ZStack {
             BoardArtwork()
                 .rotationEffect(.degrees(Double(turns) * 90))
                 .accessibilityHidden(true)
-            ForEach(game.tokens) { token in
+            ForEach(tokens) { token in
                 let moving = motion?.id == token.id
                 let point = (moving ? motion?.point : nil) ?? Board.point(for: token)
                 let cluster = moving ? [token] : groups[point] ?? [token]
@@ -55,7 +56,7 @@ struct PlayBoard: View {
                 .accessibilityIdentifier("board-token-\(token.id)")
                 .zIndex(moving ? 2 : legal.contains(token.id) ? 1 : 0)
             }
-            ForEach(game.setup.seats, id: \.self) { seat in
+            ForEach(game.playingSeats, id: \.self) { seat in
                 let quadrant = (seat.rawValue + turns) % 4
                 let top = quadrant < 2
                 Text(game.setup.name(for: seat))

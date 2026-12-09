@@ -49,6 +49,7 @@ final class LudoAppUITests: XCTestCase {
         let original = board.frame
         let originalDie = die.frame
 
+        app.buttons["game-menu"].tap()
         app.buttons["board-layout"].tap()
         let vertical = app.sliders["vertical-position"]
         XCTAssertTrue(vertical.waitForExistence(timeout: 5))
@@ -74,6 +75,7 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertTrue(board.waitForExistence(timeout: 5))
         XCTAssertEqual(board.frame.midY, adjusted.midY, accuracy: 1)
         XCTAssertEqual(board.frame.width, adjusted.width, accuracy: 1)
+        app.buttons["game-menu"].tap()
         app.buttons["board-layout"].tap()
         app.buttons["reset-board-layout"].tap()
         app.buttons["close-board-layout"].tap()
