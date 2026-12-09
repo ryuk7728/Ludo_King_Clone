@@ -32,14 +32,25 @@ struct PlayBoard: View {
                     + (Double(index % columns) - Double(columns - 1) / 2) * distance
                 let y = (displayPoint.row + 0.5) * cell
                     + (Double(index / columns) - Double(rows - 1) / 2) * distance
+                let pinHeight = distance * 2
                 Button {
                     onMove(token.id)
                 } label: {
                     Image(game.setup.stylish ? token.seat.pinAsset + "-disc" : token.seat.pinAsset)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: distance * (game.setup.stylish ? 1.15 : 1.55),
-                               height: distance * (game.setup.stylish ? 1.15 : 2.1))
+                        .frame(width: game.setup.stylish ? distance * 1.15 : pinHeight * 80 / 106,
+                               height: game.setup.stylish ? distance * 1.15 : pinHeight)
+                        .background {
+                            if !game.setup.stylish {
+                                Circle().fill(
+                                    RadialGradient(colors: [.black.opacity(0.34), .clear], center: .center,
+                                                   startRadius: 0, endRadius: distance * 0.64)
+                                )
+                                .frame(width: distance * 1.28)
+                                .offset(y: pinHeight * 0.4)
+                            }
+                        }
                         .background(alignment: .bottom) {
                             if legal.contains(token.id) {
                                 Circle().strokeBorder(.yellow, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
@@ -48,8 +59,8 @@ struct PlayBoard: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .position(x: x, y: game.setup.stylish ? y : y - distance * 0.80)
+                .buttonStyle(BoardArtworkButtonStyle())
+                .position(x: x, y: game.setup.stylish ? y : y - pinHeight * 0.4)
                 .disabled(!acceptingMoves || !legal.contains(token.id))
                 .accessibilityLabel("\(game.setup.name(for: token.seat)), token \(token.slot + 1)")
                 .accessibilityValue(positionLabel(token))
@@ -83,6 +94,13 @@ struct PlayBoard: View {
         case let .moving(progress):
             progress == 0 ? "On start square" : "On the board"
         }
+    }
+}
+
+// Keep inactive pieces and the locked die visible at full strength.
+struct BoardArtworkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
 

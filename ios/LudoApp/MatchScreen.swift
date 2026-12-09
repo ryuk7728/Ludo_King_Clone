@@ -16,7 +16,11 @@ struct MatchScreen: View {
     var body: some View {
         VStack(spacing: 4) {
             GeometryReader { proxy in
-                let rowHeight = min(60, max(44, proxy.size.width * 0.13))
+                let available = BoardLayout(width: proxy.size.width, height: proxy.size.height,
+                                            panelHeight: 0, preferences: session.preferences)
+                // Scale the Android 62-point tray relative to its 430-point board.
+                let rowHeight = min(62, available.side * 62 / 430,
+                                    max(0, proxy.size.height - 14) * 62 / (430 + 2 * 62))
                 let positions = (0..<4).map { Seat.allCases[(game.setup.firstSeat.rawValue + $0) % 4] }
                 let layout = BoardLayout(width: proxy.size.width, height: proxy.size.height,
                                          panelHeight: 2 * rowHeight + 14,
@@ -119,12 +123,19 @@ struct MatchScreen: View {
                         Button {
                             session.roll(reduceMotion: reduceMotion)
                         } label: {
-                            Image(session.rollFrame.map { "die-roll-\($0)" } ?? "die-\(session.visibleRoll ?? game.lastRoll ?? 1)")
-                                .resizable().scaledToFit().padding(4).frame(width: height, height: height)
+                            Color.clear.frame(width: max(44, height), height: max(44, height))
+                                .overlay {
+                                    Image(session.rollFrame.map { "die-roll-\($0)" } ?? "die-\(session.visibleRoll ?? game.lastRoll ?? 1)")
+                                        .resizable().scaledToFit()
+                                        .frame(width: height * 74 / 62, height: height * 85 / 62)
+                                        // Match the Android canvas bottom inset. The top of the PNG is transparent.
+                                        .offset(y: -height * 16.5 / 62)
+                                        .allowsHitTesting(false)
+                                }
                                 .contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(BoardArtworkButtonStyle())
                         .disabled(game.phase != .roll || session.animating || botTurn)
-                        .offset(x: width * (isLeft ? 0.20 : -0.20))
+                        .offset(x: width * (isLeft ? 0.18 : -0.18))
                         .accessibilityLabel("Roll dice")
                         .accessibilityValue(game.setup.name(for: seat))
                         .accessibilityIdentifier("roll-die")
@@ -132,12 +143,13 @@ struct MatchScreen: View {
                 }.frame(width: width, height: height)
                 if isLeft { hint(active, left: true, height: height) }
             }
+            .padding(isLeft ? .leading : .trailing, height * 15 / 62)
         }
     }
 
     private func hint(_ active: Bool, left: Bool, height: CGFloat) -> some View {
         Image(left ? "arrow_dice_hint_right" : "arrow_dice_hint")
-            .resizable().scaledToFit().frame(width: height * 0.42)
+            .resizable().scaledToFit().frame(width: height * 42 / 62)
             .opacity(active && game.phase == .roll && !session.animating ? 1 : 0)
             .accessibilityHidden(true)
     }
