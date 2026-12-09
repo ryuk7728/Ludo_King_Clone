@@ -125,7 +125,9 @@ struct MatchScreen: View {
                         }.buttonStyle(.plain)
                         .disabled(game.phase != .roll || session.animating || botTurn)
                         .offset(x: width * (isLeft ? 0.20 : -0.20))
-                        .accessibilityLabel("Roll dice").accessibilityIdentifier("roll-die")
+                        .accessibilityLabel("Roll dice")
+                        .accessibilityValue(game.setup.name(for: seat))
+                        .accessibilityIdentifier("roll-die")
                     }
                 }.frame(width: width, height: height)
                 if isLeft { hint(active, left: true, height: height) }

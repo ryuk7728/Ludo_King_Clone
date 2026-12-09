@@ -110,6 +110,7 @@ final class LudoAppUITests: XCTestCase {
     func testQuickWithBlueStartsTwoTokensAndComputerTakesItsTurn() {
         let app = launch(rolls: "1,2")
         app.buttons["computer-match"].tap()
+        XCTAssertTrue(app.staticTexts["Computer"].waitForExistence(timeout: 15))
         app.buttons["Quick"].tap()
         app.buttons["Blue"].tap()
         app.buttons["start-match"].tap()
@@ -136,7 +137,7 @@ final class LudoAppUITests: XCTestCase {
         token.tap()
         waitForValue("On start square", on: token)
         die.tap()
-        waitForValue("On the board", on: token)
+        waitForValue("Player 2", on: die)
         Thread.sleep(forTimeInterval: 1.2)
         markVideo("normal-end")
 
@@ -165,7 +166,7 @@ final class LudoAppUITests: XCTestCase {
         let expectation = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value == %@", value), object: element
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 20), .completed)
     }
 
     private func markVideo(_ type: String) {

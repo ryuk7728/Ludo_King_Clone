@@ -18,8 +18,12 @@ struct GameBackdrop: View {
 
 struct HomeScreen: View {
     let session: GameSession
-    @State private var setup = false
-    @State private var computer = false
+    private enum Opponent: String, Identifiable {
+        case local, computer
+        var id: Self { self }
+    }
+
+    @State private var opponent: Opponent?
 
     var body: some View {
         VStack(spacing: 20) {
@@ -50,14 +54,13 @@ struct HomeScreen: View {
         }
         .padding(24)
         .background(GameBackdrop(asset: "homebg"))
-        .sheet(isPresented: $setup) { SetupScreen(session: session, computer: computer) }
+        .sheet(item: $opponent) { SetupScreen(session: session, computer: $0 == .computer) }
     }
 
     private func menuTile(_ asset: String, _ label: String, _ id: String, againstComputer: Bool) -> some View {
         Button {
             session.click()
-            computer = againstComputer
-            setup = true
+            opponent = againstComputer ? .computer : .local
         } label: {
             Image(asset).resizable().scaledToFit().frame(maxWidth: 158)
         }
