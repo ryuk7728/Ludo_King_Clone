@@ -19,8 +19,10 @@ struct MatchScreen: View {
                 let available = BoardLayout(width: proxy.size.width, height: proxy.size.height,
                                             panelHeight: 0, preferences: session.preferences)
                 // Scale the Android 62-point tray relative to its 430-point board.
-                let rowHeight = min(62, available.side * 62 / 430,
-                                    max(0, proxy.size.height - 14) * 62 / (430 + 2 * 62))
+                let trayRatio = 62.0 / 430
+                let roomForStage = max(0, Double(proxy.size.height) - 14)
+                let heightLimit = roomForStage * trayRatio / (1 + 2 * trayRatio)
+                let rowHeight = min(62, available.side * trayRatio, heightLimit)
                 let positions = (0..<4).map { Seat.allCases[(game.setup.firstSeat.rawValue + $0) % 4] }
                 let layout = BoardLayout(width: proxy.size.width, height: proxy.size.height,
                                          panelHeight: 2 * rowHeight + 14,
@@ -113,6 +115,9 @@ struct MatchScreen: View {
         if game.playingSeats.contains(seat) {
             let active = game.turn == seat
             let width = height * 192 / 104
+            let dieWidth = height * 74 / 62
+            let dieHeight = height * 85 / 62
+            let dieLift = height * 16.5 / 62
             HStack(spacing: 2) {
                 if !isLeft { hint(active, left: false, height: height) }
                 ZStack {
@@ -127,9 +132,9 @@ struct MatchScreen: View {
                                 .overlay {
                                     Image(session.rollFrame.map { "die-roll-\($0)" } ?? "die-\(session.visibleRoll ?? game.lastRoll ?? 1)")
                                         .resizable().scaledToFit()
-                                        .frame(width: height * 74 / 62, height: height * 85 / 62)
+                                        .frame(width: dieWidth, height: dieHeight)
                                         // Match the Android canvas bottom inset. The top of the PNG is transparent.
-                                        .offset(y: -height * 16.5 / 62)
+                                        .offset(y: -dieLift)
                                         .allowsHitTesting(false)
                                 }
                                 .contentShape(Rectangle())
