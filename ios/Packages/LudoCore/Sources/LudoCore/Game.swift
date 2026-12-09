@@ -6,16 +6,32 @@ public enum MatchMode: String, CaseIterable, Codable, Sendable {
     public var title: String { self == .classic ? "Classic" : "1 Token Out" }
 }
 
+public enum RuleSet: String, CaseIterable, Codable, Sendable {
+    case classic = "Classic", quick = "Quick", team = "Team Up"
+}
+
 public struct MatchSetup: Codable, Equatable, Sendable {
     public let names: [String]
     public let mode: MatchMode
 
+    private let ruleSelection: RuleSet?
+    private let computerSeat: Seat?
+    private let firstColor: Seat?
+    public var rules: RuleSet { ruleSelection ?? .classic }
+    public var computer: Seat? { computerSeat }
+    public var firstSeat: Seat { firstColor ?? .coral }
+
     public var seats: [Seat] {
-        names.count == 2 ? [.coral, .gold] : Array(Seat.allCases.prefix(names.count))
+        let offsets = names.count == 2 ? [0, 2] : Array(0..<names.count)
+        return offsets.map { Seat.allCases[(firstSeat.rawValue + $0) % 4] }
     }
 
-    public init(playerCount: Int, mode: MatchMode, names: [String] = []) {
-        let count = min(4, max(2, playerCount))
+    public init(playerCount: Int, mode: MatchMode, names: [String] = [],
+                rules: RuleSet = .classic, firstSeat: Seat = .coral, computer: Bool = false) {
+        let count = rules == .team ? 4 : computer ? 2 : min(4, max(2, playerCount))
+        ruleSelection = rules
+        firstColor = firstSeat
+        computerSeat = computer && rules != .team ? Seat.allCases[(firstSeat.rawValue + 2) % 4] : nil
         self.names = (0..<count).map { index in
             let name = index < names.count ? names[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
             return name.isEmpty ? "Player \(index + 1)" : String(name.prefix(24))
@@ -78,7 +94,7 @@ public struct Game: Codable, Equatable, Sendable {
         tokens = setup.seats.flatMap { seat in
             (0..<4).map { slot in
                 Token(seat: seat, slot: slot,
-                      position: setup.mode == .oneTokenOut && slot == 0 ? .moving(0) : .yard)
+                      position: slot < (setup.rules == .quick ? 2 : setup.mode == .oneTokenOut ? 1 : 0) ? .moving(0) : .yard)
             }
         }
     }
@@ -115,17 +131,23 @@ public struct Game: Codable, Equatable, Sendable {
         var captured = false
         if let square = Board.trackIndex(for: tokens[index]), !Board.safeSquares.contains(square),
            let opponent = tokens.firstIndex(where: {
-               $0.seat != turn && Board.trackIndex(for: $0) == square
+               canCapture($0.seat) && Board.trackIndex(for: $0) == square
            }) {
             tokens[opponent].position = .yard
             captured = true
         }
         let reachedHome = destination == .home
         phase = .roll
-        if reachedHome && tokens.filter({ $0.seat == turn }).allSatisfy({ $0.position == .home }) {
+        if reachedHome && hasFinished(turn) {
             let player = turn
             standings.append(player)
             let remaining = setup.seats.filter { !standings.contains($0) }
+            if setup.rules == .team, standings.contains(teammate(of: player)) {
+                let winners = standings.filter { $0 == player || $0 == teammate(of: player) }
+                standings = winners + setup.seats.filter { !winners.contains($0) }
+                phase = .finished
+                return .finished
+            }
             if remaining.count == 1 {
                 standings.append(remaining[0])
                 phase = .finished
@@ -138,6 +160,42 @@ public struct Game: Codable, Equatable, Sendable {
             advance()
         }
         return .moved(captured: captured, reachedHome: reachedHome)
+    }
+
+    private func teammate(of seat: Seat) -> Seat {
+        Seat.allCases[(seat.rawValue + 2) % 4]
+    }
+
+    private func canCapture(_ seat: Seat) -> Bool {
+        seat != turn && (setup.rules != .team || seat != teammate(of: turn))
+    }
+
+    private func hasFinished(_ seat: Seat) -> Bool {
+        tokens.filter { $0.seat == seat && $0.position == .home }.count >= (setup.rules == .quick ? 1 : 4)
+    }
+
+    public var computerMove: Token.ID? {
+        guard turn == setup.computer, case let .choose(roll) = phase else { return nil }
+        var best: Token?
+        var bestScore = (-1, -1)
+        for token in legalMoves {
+            var score = (1, 0)
+            if case let .moving(progress) = token.position {
+                let square = (turn.rawValue * 13 + progress + roll) % 52
+                if progress + roll >= Board.homeEntry { score = (2, progress) }
+                else if Board.safeSquares.contains(square) { score = (3, progress) }
+                else {
+                    let victims = tokens.compactMap { other -> Int? in
+                        guard canCapture(other.seat), Board.trackIndex(for: other) == square,
+                              case let .moving(distance) = other.position else { return nil }
+                        return distance
+                    }
+                    score = victims.max().map { (4, $0) } ?? (0, progress)
+                }
+            }
+            if score > bestScore { bestScore = score; best = token }
+        }
+        return best?.id
     }
 
     private func movableTokens(_ roll: Int) -> [Token] {
@@ -180,10 +238,13 @@ public struct Game: Codable, Equatable, Sendable {
             }
             return true
         }) else { return false }
-        let finishers = phase == .finished ? Array(standings.dropLast()) : standings
-        let homeSeats = setup.seats.filter { seat in
-            tokens.filter { $0.seat == seat }.allSatisfy { $0.position == .home }
+        if phase == .finished && setup.rules == .team {
+            guard standings.count == 4 else { return false }
+            return standings[1] == teammate(of: standings[0]) && standings[1] == turn &&
+                hasFinished(standings[0]) && hasFinished(standings[1])
         }
+        let finishers = phase == .finished ? Array(standings.dropLast()) : standings
+        let homeSeats = setup.seats.filter(hasFinished)
         guard Set(finishers) == Set(homeSeats) else { return false }
         switch phase {
         case .finished:

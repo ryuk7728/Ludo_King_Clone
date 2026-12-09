@@ -5,24 +5,27 @@ struct MatchScreen: View {
     let game: Game
     let session: GameSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showLayout = false
-    @ScaledMetric(relativeTo: .caption) private var labelScale = 12.0
+    private var botTurn: Bool { game.setup.computer == game.turn }
+    private var botReady: Bool { botTurn && scenePhase == .active && !session.animating && !showLayout }
 
     var body: some View {
         VStack(spacing: 4) {
             header
             GeometryReader { proxy in
-                let rowHeight = min(90, 54 + max(0, labelScale - 12))
+                let rowHeight = min(60, max(44, proxy.size.width * 0.13))
+                let positions = (0..<4).map { Seat.allCases[(game.setup.firstSeat.rawValue + $0) % 4] }
                 let layout = BoardLayout(width: proxy.size.width, height: proxy.size.height,
                                          panelHeight: 2 * rowHeight + 14,
                                          preferences: session.preferences)
                 VStack(spacing: 7) {
-                    playerRow(.coral, .jade, height: rowHeight)
+                    playerRow(positions[1], positions[2], height: rowHeight)
                     PlayBoard(game: game, side: layout.side, motion: session.movingToken,
-                              acceptingMoves: !session.animating) {
+                              acceptingMoves: !session.animating && !botTurn) {
                         session.move($0, reduceMotion: reduceMotion)
                     }
-                    playerRow(.indigo, .gold, height: rowHeight)
+                    playerRow(positions[0], positions[3], height: rowHeight)
                 }
                 .frame(width: layout.side)
                 .position(x: proxy.size.width / 2, y: proxy.size.height / 2 + layout.offset)
@@ -38,9 +41,15 @@ struct MatchScreen: View {
                     .scaledToFill()
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
-                    .overlay(.black.opacity(0.25))
+
             }
             .ignoresSafeArea()
+        }
+        .task(id: botReady ? game : nil) {
+            guard botReady else { return }
+            do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+            if let move = game.computerMove { session.move(move, reduceMotion: reduceMotion) }
+            else { session.roll(reduceMotion: reduceMotion) }
         }
         .sheet(isPresented: $showLayout) {
             LayoutSheet(session: session)
@@ -57,7 +66,7 @@ struct MatchScreen: View {
             .accessibilityLabel("Home")
             .accessibilityIdentifier("leave-match")
             Spacer(minLength: 0)
-            Text(game.setup.mode.title)
+            Text(game.setup.rules == .classic ? game.setup.mode.title : game.setup.rules.rawValue)
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("match-mode")
@@ -83,77 +92,47 @@ struct MatchScreen: View {
     }
 
     private func playerRow(_ left: Seat, _ right: Seat, height: Double) -> some View {
-        HStack(spacing: 8) {
-            playerPanel(left)
-            playerPanel(right)
-        }
-        .frame(height: height)
+        HStack(spacing: 0) {
+            panel(left, isLeft: true, height: height)
+            Spacer(minLength: 0)
+            panel(right, isLeft: false, height: height)
+        }.frame(height: height)
     }
 
     @ViewBuilder
-    private func playerPanel(_ seat: Seat) -> some View {
+    private func panel(_ seat: Seat, isLeft: Bool, height: CGFloat) -> some View {
         if game.setup.seats.contains(seat) {
             let active = game.turn == seat
-            HStack(spacing: 6) {
-                Image(seat.pinAsset)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 23, height: 30)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(game.setup.name(for: seat))
-                        .font(.caption.weight(.bold))
-                        .lineLimit(1)
+            let width = height * 1.72
+            HStack(spacing: 2) {
+                if !isLeft { hint(active, left: false, height: height) }
+                ZStack {
+                    Image(isLeft ? "dice-pad-left" : "dice-pad-right").resizable().scaledToFit()
+                    Image(seat.pinAsset).resizable().scaledToFit().frame(height: height * 0.67)
+                        .offset(x: width * (isLeft ? -0.29 : 0.29)).accessibilityHidden(true)
                     if active {
-                        Text("Your turn")
-                            .font(.caption2)
-                            .foregroundStyle(LudoTheme.accent)
-                    } else if let rank = game.standings.firstIndex(of: seat) {
-                        Text("Place \(rank + 1)")
-                            .font(.caption2)
-                            .foregroundStyle(LudoTheme.muted)
-                    } else {
-                        let home = game.tokens.filter { $0.seat == seat && $0.position == .home }.count
-                        Text("\(home)/4 home")
-                            .font(.caption2)
-                            .foregroundStyle(LudoTheme.muted)
+                        Button {
+                            session.roll(reduceMotion: reduceMotion)
+                        } label: {
+                            Image(session.rollFrame.map { "die-roll-\($0)" } ?? "die-\(session.visibleRoll ?? game.lastRoll ?? 1)")
+                                .resizable().scaledToFit().padding(4).frame(width: height, height: height)
+                                .contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        .disabled(game.phase != .roll || session.animating || botTurn)
+                        .offset(x: width * (isLeft ? 0.20 : -0.20))
+                        .accessibilityLabel("Roll dice").accessibilityIdentifier("roll-die")
                     }
-                }
-                Spacer(minLength: 0)
-                if active {
-                    Button {
-                        session.roll(reduceMotion: reduceMotion)
-                    } label: {
-                        Image(session.rollFrame.map { "die-roll-\($0)" }
-                              ?? "die-\(session.visibleRoll ?? game.lastRoll ?? 1)")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 45, height: 48)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(game.phase != .roll || session.animating)
-                    .accessibilityLabel("Roll dice")
-                    .accessibilityValue(game.lastRoll.map { "Last roll \($0)" } ?? "")
-                    .accessibilityIdentifier("roll-die")
-                }
+                }.frame(width: width, height: height)
+                if isLeft { hint(active, left: true, height: height) }
             }
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                Image(seat == .coral || seat == .indigo ? "dice-pad-left" : "dice-pad-right")
-                    .resizable()
-                    .scaledToFill()
-                    .overlay(.black.opacity(active ? 0.44 : 0.58))
-                    .clipped()
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 13)
-                .strokeBorder(active ? seat.tint : LudoTheme.line, lineWidth: active ? 1.5 : 1))
-        } else {
-            Color.clear.frame(maxWidth: .infinity)
-                .accessibilityHidden(true)
         }
+    }
+
+    private func hint(_ active: Bool, left: Bool, height: CGFloat) -> some View {
+        Image(left ? "arrow_dice_hint_right" : "arrow_dice_hint")
+            .resizable().scaledToFit().frame(width: height * 0.42)
+            .opacity(active && game.phase == .roll && !session.animating ? 1 : 0)
+            .accessibilityHidden(true)
     }
 
     private var turnControls: some View {
@@ -161,23 +140,6 @@ struct MatchScreen: View {
             if case let .choose(roll) = game.phase {
                 Text("\(game.setup.name(for: game.turn)) rolled \(roll). Choose a token.")
                     .accessibilityIdentifier("choose-token")
-                HStack(spacing: 10) {
-                    ForEach(game.legalMoves) { token in
-                        Button {
-                            session.move(token.id, reduceMotion: reduceMotion)
-                        } label: {
-                            Text("\(token.slot + 1)")
-                                .font(.headline.monospacedDigit())
-                                .foregroundStyle(LudoTheme.ink)
-                                .frame(width: 44, height: 44)
-                                .background(token.seat.tint, in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(session.animating)
-                        .accessibilityLabel("Move token \(token.slot + 1)")
-                        .accessibilityIdentifier("move-\(token.id)")
-                    }
-                }
             } else {
                 Text(session.notice ?? "Roll the dice to play.")
                     .accessibilityIdentifier("turn-notice")
@@ -186,11 +148,9 @@ struct MatchScreen: View {
         .font(.subheadline.weight(.medium))
         .foregroundStyle(LudoTheme.muted)
         .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity, minHeight: 76)
+        .frame(maxWidth: .infinity, minHeight: 44)
         .padding(.horizontal, 12)
-        .background {
-            Rectangle().fill(LudoTheme.ink.opacity(0.86))
-        }
+        .shadow(color: .black, radius: 2)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: game.phase)
     }
 }

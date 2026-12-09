@@ -13,8 +13,10 @@ struct PlayBoard: View {
         let cell = side / Double(Board.gridSize)
         let legal = Set(game.legalMoves.map(\.id))
         let groups = Dictionary(grouping: game.tokens, by: Board.point(for:))
+        let turns = (3 - game.setup.firstSeat.rawValue)
         ZStack {
             BoardArtwork()
+                .rotationEffect(.degrees(Double(turns) * 90))
                 .accessibilityHidden(true)
             ForEach(game.tokens) { token in
                 let moving = motion?.id == token.id
@@ -24,9 +26,10 @@ struct PlayBoard: View {
                 let columns = Int(ceil(sqrt(Double(cluster.count))))
                 let rows = (cluster.count + columns - 1) / columns
                 let distance = cell * 0.77 / Double(columns)
-                let x = (point.column + 0.5) * cell
+                let displayPoint = (0..<turns).reduce(point) { p, _ in BoardPoint(p.column, 14 - p.row) }
+                let x = (displayPoint.column + 0.5) * cell
                     + (Double(index % columns) - Double(columns - 1) / 2) * distance
-                let y = (point.row + 0.5) * cell
+                let y = (displayPoint.row + 0.5) * cell
                     + (Double(index / columns) - Double(rows - 1) / 2) * distance
                 Button {
                     onMove(token.id)
@@ -35,7 +38,12 @@ struct PlayBoard: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: distance * 1.55, height: distance * 2.1)
-                        .shadow(color: legal.contains(token.id) ? .white : .clear, radius: 2)
+                        .background(alignment: .bottom) {
+                            if legal.contains(token.id) {
+                                Circle().strokeBorder(.yellow, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
+                                    .frame(width: distance * 1.6, height: distance * 1.6)
+                            }
+                        }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -45,6 +53,18 @@ struct PlayBoard: View {
                 .accessibilityValue(positionLabel(token))
                 .accessibilityIdentifier("board-token-\(token.id)")
                 .zIndex(moving ? 2 : legal.contains(token.id) ? 1 : 0)
+            }
+            ForEach(game.setup.seats, id: \.self) { seat in
+                let quadrant = (seat.rawValue + turns) % 4
+                let top = quadrant < 2
+                Text(game.setup.name(for: seat))
+                    .font(.system(size: cell * 0.61, weight: .bold))
+                    .foregroundStyle(.white).shadow(color: .black, radius: 1, y: 1)
+                    .lineLimit(1).minimumScaleFactor(0.65).frame(width: cell * 5.5)
+                    .rotationEffect(.degrees(top ? 180 : 0))
+                    .position(x: (quadrant == 0 || quadrant == 3 ? 3 : 12) * cell,
+                              y: (top ? 0.42 : 14.58) * cell)
+                    .allowsHitTesting(false)
             }
         }
         .frame(width: side, height: side)

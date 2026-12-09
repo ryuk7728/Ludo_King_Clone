@@ -167,6 +167,51 @@ struct GameTests {
         #expect(Set(game.standings) == Set(game.setup.seats))
     }
 
+    @Test func quickStartsTwoTokensAndFirstHomePlacesPlayer() {
+        var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic, rules: .quick, firstSeat: .indigo))
+        #expect(game.setup.seats == [.indigo, .jade])
+        #expect(game.tokens.filter { $0.position == .moving(0) }.count == 4)
+        game.tokens[0].position = .moving(55)
+        #expect(game.roll(1) == .choose)
+        #expect(game.move(game.tokens[0].id) == .finished)
+        #expect(game.isValidSnapshot)
+    }
+
+    @Test func teammatesShareUnsafeSquaresAndWinTogether() {
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, rules: .team))
+        game.tokens[0].position = .moving(26)
+        game.tokens[8].position = .moving(1)
+        #expect(game.roll(1) == .moved(captured: false, reachedHome: false))
+        #expect(game.tokens[8].position == .moving(1))
+        for i in [0, 1, 2, 8, 9, 10] { game.tokens[i].position = .home }
+        game.turn = .coral
+        game.tokens[3].position = .moving(55)
+        #expect(game.roll(1) == .placed(.coral))
+        game.turn = .gold
+        game.tokens[11].position = .moving(55)
+        #expect(game.roll(1) == .finished)
+        #expect(game.standings == [.coral, .gold, .jade, .indigo])
+        #expect(game.isValidSnapshot)
+    }
+
+    @Test func computerChoosesCaptureBeforeMovingAnotherToken() {
+        var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic, computer: true))
+        game.turn = .gold
+        game.tokens[0].position = .moving(28)
+        game.tokens[4].position = .moving(1)
+        game.tokens[5].position = .moving(7)
+        #expect(game.roll(1) == .choose)
+        #expect(game.computerMove == game.tokens[4].id)
+    }
+
+    @Test func previousSetupLoadsWithClassicRulesAndOriginalColors() throws {
+        let bytes = Data(#"{"names":["P1","P2"],"mode":"classic"}"#.utf8)
+        let setup = try JSONDecoder().decode(MatchSetup.self, from: bytes)
+        #expect(setup.rules == .classic)
+        #expect(setup.seats == [.coral, .gold])
+        #expect(setup.computer == nil)
+    }
+
     private func makeGame(count: Int = 2, mode: MatchMode = .classic) -> Game {
         Game(setup: MatchSetup(playerCount: count, mode: mode))
     }

@@ -34,6 +34,28 @@ final class GameSession {
     private(set) var soundEnabled = true
     var error: String?
 
+    private(set) var musicEnabled = true
+    private var foreground = false
+
+    func setForeground(_ active: Bool) {
+        foreground = active
+        if !active { suspend() }
+        updateMusic()
+    }
+
+    func toggleMusic() {
+        musicEnabled.toggle()
+        defaults.set(musicEnabled, forKey: "menu.music")
+        updateMusic()
+    }
+
+    func click() { playSound(.click) }
+
+    private func updateMusic() {
+        if foreground && !inMatch && musicEnabled { audio.startMusic() }
+        else { audio.stopMusic() }
+    }
+
     private let store: MatchStore
     private let defaults: UserDefaults
     @ObservationIgnored private var pending: (Game, GameEvent)?
@@ -59,6 +81,7 @@ final class GameSession {
         #endif
         defaults = preferencesStore
         soundEnabled = directory == support && (defaults.object(forKey: "match.sound") as? Bool ?? true)
+        musicEnabled = directory == support && (defaults.object(forKey: "menu.music") as? Bool ?? true)
         store = MatchStore(file: directory.appending(path: "match.json"))
         preferences = BoardPreferences(
             vertical: defaults.object(forKey: "board.vertical") as? Double ?? BoardPreferences.defaults.vertical,
@@ -86,28 +109,31 @@ final class GameSession {
             game = newGame
             notice = nil
             inMatch = true
+            updateMusic()
             playSound(.start)
         }
     }
 
     func resume() {
         inMatch = game != nil
+        updateMusic()
     }
 
     func home() {
         suspend()
         inMatch = false
+        updateMusic()
     }
 
     func suspend() {
         settleAnimation()
-        if soundEnabled && inMatch { audio.stop() }
+        if soundEnabled { audio.stopEffects() }
     }
 
     func toggleSound() {
         soundEnabled.toggle()
         defaults.set(soundEnabled, forKey: "match.sound")
-        if !soundEnabled { audio.stop() }
+        if !soundEnabled { audio.stopEffects() }
     }
 
     func roll(reduceMotion: Bool) {
@@ -151,13 +177,18 @@ final class GameSession {
 
     private func commit(_ next: Game, _ event: GameEvent, roll: Int? = nil, reduceMotion: Bool) {
         guard let previous = game, persist(next) else { return }
-        if reduceMotion {
-            if roll != nil { playSound(.dice) }
-            present(next, event)
-            return
-        }
+
         let moved = zip(previous.tokens, next.tokens).first {
             $0.0.seat == previous.turn && $0.0.position != $0.1.position
+        }
+        let safeLanding = moved.map { before, after in
+            before.position != .yard && Board.trackIndex(for: after).map(Board.safeSquares.contains) == true
+        } ?? false
+        if reduceMotion {
+            if roll != nil { playSound(.dice) }
+            if safeLanding { playSound(.safe) }
+            present(next, event)
+            return
         }
         let path = moved.map { Board.movementPath(from: $0.0, to: $0.1) } ?? []
         pending = (next, event)
@@ -169,21 +200,25 @@ final class GameSession {
                     playSound(.dice)
                     for frame in 1...8 {
                         rollFrame = frame
-                        try await Task.sleep(for: .milliseconds(40))
+                        try await Task.sleep(for: .milliseconds(44))
                     }
                     visibleRoll = roll
                     rollFrame = nil
                 }
                 if let moved {
                     movingToken = MovingToken(id: moved.0.id, point: Board.point(for: moved.0))
+                    let entering = moved.0.position == .yard
+                    await Task.yield()
                     for point in path {
-                        try await Task.sleep(for: .milliseconds(90))
-                        withAnimation(.easeInOut(duration: 0.09)) {
+                        withAnimation(.easeInOut(duration: entering ? 0.4 : 0.2)) {
                             movingToken = MovingToken(id: moved.0.id, point: point)
                         }
-                        playSound(.step)
+                        if !entering { playSound(.step) }
+                        try await Task.sleep(for: .milliseconds(entering ? 400 : 200))
                     }
-                    try await Task.sleep(for: .milliseconds(90))
+                    if safeLanding { playSound(.safe) }
+                } else if event == .passed {
+                    try await Task.sleep(for: .milliseconds(500))
                 }
                 settleAnimation()
             } catch {
@@ -229,7 +264,7 @@ final class GameSession {
 @MainActor
 private final class MatchAudio {
     enum Effect: String, CaseIterable {
-        case start, dice, step, capture, home, victory
+        case start, dice, step, capture, home, victory, safe, click, music
     }
 
     private var players: [Effect: AVAudioPlayer] = [:]
@@ -239,7 +274,7 @@ private final class MatchAudio {
         for effect in Effect.allCases {
             guard let data = NSDataAsset(name: "match-sound-\(effect.rawValue)")?.data,
                   let player = try? AVAudioPlayer(data: data) else { continue }
-            player.volume = effect == .step ? 0.32 : 0.75
+            player.numberOfLoops = effect == .music ? -1 : 0
             player.prepareToPlay()
             players[effect] = player
         }
@@ -250,12 +285,19 @@ private final class MatchAudio {
         if effect == .capture || effect == .home || effect == .victory {
             players[.step]?.stop()
         }
-        player.currentTime = 0
+        player.currentTime = effect == .step ? 0.12 : 0
         player.play()
     }
 
-    func stop() {
-        for player in players.values { player.stop() }
+    func startMusic() {
+        guard let player = players[.music], !player.isPlaying else { return }
+        player.play()
+    }
+
+    func stopMusic() { players[.music]?.pause() }
+
+    func stopEffects() {
+        for (effect, player) in players where effect != .music { player.stop() }
     }
 }
 
@@ -280,8 +322,8 @@ struct LudoScreen: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(LudoTheme.accent)
-        .onChange(of: phase) { _, newPhase in
-            if newPhase != .active { session.suspend() }
+        .onChange(of: phase, initial: true) { _, newPhase in
+            session.setForeground(newPhase == .active)
         }
         .alert("Table Ludo", isPresented: Binding(
             get: { session.error != nil },
