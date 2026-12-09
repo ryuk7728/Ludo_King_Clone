@@ -15,10 +15,13 @@ public struct MatchSetup: Codable, Equatable, Sendable {
     public let mode: MatchMode
 
     private let ruleSelection: RuleSet?
+    private let botSeats: [Seat]?
+    private let alternateTokens: Bool?
     private let computerSeat: Seat?
     private let firstColor: Seat?
     public var rules: RuleSet { ruleSelection ?? .classic }
-    public var computer: Seat? { computerSeat }
+    public var computers: [Seat] { botSeats ?? computerSeat.map { [$0] } ?? [] }
+    public var stylish: Bool { alternateTokens ?? false }
     public var firstSeat: Seat { firstColor ?? .coral }
 
     public var seats: [Seat] {
@@ -27,11 +30,16 @@ public struct MatchSetup: Codable, Equatable, Sendable {
     }
 
     public init(playerCount: Int, mode: MatchMode, names: [String] = [],
-                rules: RuleSet = .classic, firstSeat: Seat = .coral, computer: Bool = false) {
-        let count = rules == .team ? 4 : computer ? 2 : min(4, max(2, playerCount))
+                rules: RuleSet = .classic, firstSeat: Seat = .coral, computer: Bool = false, botPlayers: Set<Int> = [],
+                stylish: Bool = false) {
+        let count = rules == .team ? 4 : min(4, max(2, playerCount))
         ruleSelection = rules
         firstColor = firstSeat
-        computerSeat = computer && rules != .team ? Seat.allCases[(firstSeat.rawValue + 2) % 4] : nil
+        computerSeat = nil
+        alternateTokens = stylish
+        botSeats = (1..<count).filter { computer || botPlayers.contains($0) }.map { index in
+            Seat.allCases[(firstSeat.rawValue + (count == 2 ? 2 : index)) % 4]
+        }
         self.names = (0..<count).map { index in
             let name = index < names.count ? names[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
             return name.isEmpty ? "Player \(index + 1)" : String(name.prefix(24))
@@ -175,7 +183,7 @@ public struct Game: Codable, Equatable, Sendable {
     }
 
     public var computerMove: Token.ID? {
-        guard turn == setup.computer, case let .choose(roll) = phase else { return nil }
+        guard setup.computers.contains(turn), case let .choose(roll) = phase else { return nil }
         var best: Token?
         var bestScore = (-1, -1)
         for token in legalMoves {

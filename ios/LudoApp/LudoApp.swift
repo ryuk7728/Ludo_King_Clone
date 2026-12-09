@@ -41,6 +41,7 @@ final class GameSession {
         foreground = active
         if !active { suspend() }
         updateMusic()
+        if active && inMatch && game?.phase == .finished { playSound(.victory) }
     }
 
     func toggleMusic() {
@@ -63,6 +64,7 @@ final class GameSession {
     @ObservationIgnored private lazy var audio = MatchAudio()
     #if DEBUG
     private var testRolls: [Int] = []
+    private var recordDemoAudio = false
     #endif
 
     init() {
@@ -75,6 +77,7 @@ final class GameSession {
            let uuid = UUID(uuidString: String(option.dropFirst("--test-session=".count))) {
             directory = support.appending(path: uuid.uuidString, directoryHint: .isDirectory)
             preferencesStore = UserDefaults(suiteName: "TableLudo.UI.\(uuid.uuidString)") ?? .standard
+            recordDemoAudio = args.contains("--record-demo-audio")
             testRolls = args.first(where: { $0.hasPrefix("--rolls=") })?
                 .dropFirst("--rolls=".count).split(separator: ",").compactMap { Int($0) } ?? []
         }
@@ -82,6 +85,9 @@ final class GameSession {
         defaults = preferencesStore
         soundEnabled = directory == support && (defaults.object(forKey: "match.sound") as? Bool ?? true)
         musicEnabled = directory == support && (defaults.object(forKey: "menu.music") as? Bool ?? true)
+        #if DEBUG
+        if recordDemoAudio { soundEnabled = true }
+        #endif
         store = MatchStore(file: directory.appending(path: "match.json"))
         preferences = BoardPreferences(
             vertical: defaults.object(forKey: "board.vertical") as? Double ?? BoardPreferences.defaults.vertical,
@@ -117,6 +123,7 @@ final class GameSession {
     func resume() {
         inMatch = game != nil
         updateMusic()
+        if game?.phase == .finished { playSound(.victory) }
     }
 
     func home() {
@@ -257,7 +264,21 @@ final class GameSession {
     }
 
     private func playSound(_ effect: MatchAudio.Effect) {
-        if soundEnabled { audio.play(effect) }
+        guard soundEnabled else { return }
+        #if DEBUG
+        if recordDemoAudio {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("gameplay-cues.txt")
+            if !FileManager.default.fileExists(atPath: file.path) {
+                FileManager.default.createFile(atPath: file.path, contents: nil)
+            }
+            if let stream = try? FileHandle(forWritingTo: file) {
+                defer { try? stream.close() }
+                _ = try? stream.seekToEnd()
+                try? stream.write(contentsOf: Data("\(Date().timeIntervalSince1970) \(effect.rawValue)\n".utf8))
+            }
+        }
+        #endif
+        audio.play(effect)
     }
 }
 
@@ -274,7 +295,7 @@ private final class MatchAudio {
         for effect in Effect.allCases {
             guard let data = NSDataAsset(name: "match-sound-\(effect.rawValue)")?.data,
                   let player = try? AVAudioPlayer(data: data) else { continue }
-            player.numberOfLoops = effect == .music ? -1 : 0
+            player.numberOfLoops = (effect == .music || effect == .victory) ? -1 : 0
             player.prepareToPlay()
             players[effect] = player
         }

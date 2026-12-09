@@ -34,10 +34,11 @@ struct PlayBoard: View {
                 Button {
                     onMove(token.id)
                 } label: {
-                    Image(token.seat.pinAsset)
+                    Image(game.setup.stylish ? token.seat.pinAsset + "-disc" : token.seat.pinAsset)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: distance * 1.55, height: distance * 2.1)
+                        .frame(width: distance * (game.setup.stylish ? 1.15 : 1.55),
+                               height: distance * (game.setup.stylish ? 1.15 : 2.1))
                         .background(alignment: .bottom) {
                             if legal.contains(token.id) {
                                 Circle().strokeBorder(.yellow, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
@@ -47,7 +48,7 @@ struct PlayBoard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .position(x: x, y: y - distance * 0.80)
+                .position(x: x, y: game.setup.stylish ? y : y - distance * 0.80)
                 .disabled(!acceptingMoves || !legal.contains(token.id))
                 .accessibilityLabel("\(game.setup.name(for: token.seat)), token \(token.slot + 1)")
                 .accessibilityValue(positionLabel(token))

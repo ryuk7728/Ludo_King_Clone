@@ -109,7 +109,7 @@ final class LudoAppUITests: XCTestCase {
         let app = launch(rolls: "1,2")
         app.buttons["computer-match"].tap()
         app.buttons["Quick"].tap()
-        app.buttons["Indigo"].tap()
+        app.buttons["Blue"].tap()
         app.buttons["start-match"].tap()
         let die = app.buttons["roll-die"]
         XCTAssertTrue(die.waitForExistence(timeout: 5))
@@ -120,10 +120,12 @@ final class LudoAppUITests: XCTestCase {
     }
 
     func testGameplayVideo() {
-        let app = launch(rolls: "6,4")
-        startMatch(app)
+        let app = launch(rolls: "6,4", recording: true)
+        app.buttons["new-match"].tap()
+        app.buttons["start-match"].tap()
+        XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 5))
         let die = app.buttons["roll-die"]
-        let token = app.buttons["board-token-0-0"]
+        let token = app.buttons["board-token-3-0"]
 
         markVideo("normal-start")
         Thread.sleep(forTimeInterval: 0.7)
@@ -137,7 +139,7 @@ final class LudoAppUITests: XCTestCase {
         markVideo("normal-end")
 
         app.terminate()
-        let finalTurn = launch(rolls: "1", nearFinish: true)
+        let finalTurn = launch(rolls: "1", nearFinish: true, recording: true)
         let finalDie = finalTurn.buttons["roll-die"]
         XCTAssertTrue(finalDie.waitForExistence(timeout: 5))
         markVideo("win-start")
@@ -148,9 +150,10 @@ final class LudoAppUITests: XCTestCase {
         markVideo("win-end")
     }
 
-    private func launch(rolls: String, nearFinish: Bool = false) -> XCUIApplication {
+    private func launch(rolls: String, nearFinish: Bool = false, recording: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--test-session=\(UUID().uuidString)", "--rolls=\(rolls)"]
+        if recording { app.launchArguments.append("--record-demo-audio") }
         if nearFinish { app.launchArguments.append("--near-finish") }
         app.launch()
         return app
@@ -169,6 +172,7 @@ final class LudoAppUITests: XCTestCase {
 
     private func startMatch(_ app: XCUIApplication, oneTokenOut: Bool = false) {
         app.buttons["new-match"].tap()
+        app.buttons["Red"].tap()
         if oneTokenOut { app.buttons["1 Token Out"].tap() }
         app.buttons["start-match"].tap()
         XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 5))

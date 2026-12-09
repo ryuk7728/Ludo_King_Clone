@@ -1,6 +1,6 @@
 # Table Ludo for iPhone
 
-Table Ludo is an offline pass-and-play game for two to four players. Choose Classic or **1 Token Out** and continue a saved match after quitting the app. Open **Board layout** during a match to adjust the vertical position and side padding. The app saves those controls locally.
+Play offline with two to four seats, pass the phone, or assign seats to the computer. Classic supports **1 Token Out**. Quick starts two tokens on the track and ranks each player when their first token reaches home. In Team Up, opposite colors play together. Choose a color and token style at setup and continue a saved match after quitting the app. Open **Board layout** during a match to adjust the vertical position and side padding. The app saves those controls locally.
 
 The project targets iOS 26 and the base iPhone 17. The SwiftUI app uses the match board, pins, dice frames, panels, and gameplay effects from the v8.0.0.280 Android preview. The Swift package owns rules, coordinates, layout math, and saved matches.
 

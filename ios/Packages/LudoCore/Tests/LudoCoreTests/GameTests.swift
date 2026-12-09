@@ -209,7 +209,7 @@ struct GameTests {
         let setup = try JSONDecoder().decode(MatchSetup.self, from: bytes)
         #expect(setup.rules == .classic)
         #expect(setup.seats == [.coral, .gold])
-        #expect(setup.computer == nil)
+        #expect(setup.computers.isEmpty)
     }
 
     private func makeGame(count: Int = 2, mode: MatchMode = .classic) -> Game {

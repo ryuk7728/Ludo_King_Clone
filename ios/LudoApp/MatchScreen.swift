@@ -7,7 +7,7 @@ struct MatchScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var showLayout = false
-    private var botTurn: Bool { game.setup.computer == game.turn }
+    private var botTurn: Bool { game.setup.computers.contains(game.turn) }
     private var botReady: Bool { botTurn && scenePhase == .active && !session.animating && !showLayout }
 
     var body: some View {
@@ -103,7 +103,7 @@ struct MatchScreen: View {
     private func panel(_ seat: Seat, isLeft: Bool, height: CGFloat) -> some View {
         if game.setup.seats.contains(seat) {
             let active = game.turn == seat
-            let width = height * 1.72
+            let width = height * 192 / 104
             HStack(spacing: 2) {
                 if !isLeft { hint(active, left: false, height: height) }
                 ZStack {

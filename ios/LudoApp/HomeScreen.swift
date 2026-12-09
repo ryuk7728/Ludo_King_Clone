@@ -1,3 +1,5 @@
+import AVFoundation
+import UIKit
 import LudoCore
 import SwiftUI
 
@@ -72,11 +74,13 @@ struct SetupScreen: View {
     @State private var playerCount = 2
     @State private var mode: MatchMode = .classic
     @State private var rules: RuleSet = .classic
-    @State private var color: Seat = .coral
+    @State private var color: Seat = .indigo
+    @State private var stylish = false
+    @State private var bots: Set<Int> = []
     @State private var names = ["", "", "", ""]
     @State private var confirmReplace = false
 
-    private var count: Int { rules == .team ? 4 : computer ? 2 : playerCount }
+    private var count: Int { rules == .team ? 4 : playerCount }
 
     var body: some View {
         ScrollView {
@@ -91,9 +95,9 @@ struct SetupScreen: View {
                         Text($0.rawValue).tag($0)
                     }
                 }.pickerStyle(.segmented)
-                if !computer && rules != .team {
+                if rules != .team {
                     Picker("Number of players", selection: $playerCount) {
-                        ForEach(2...4, id: \.self) { Text("\($0)").tag($0) }
+                        ForEach(computer ? [2, 4] : [2, 3, 4], id: \.self) { Text("\($0)").tag($0) }
                     }.pickerStyle(.segmented).accessibilityIdentifier("player-count")
                 }
                 if rules != .quick {
@@ -103,18 +107,29 @@ struct SetupScreen: View {
                 } else {
                     Text("Two tokens start out. Bring one home to finish.").font(.subheadline)
                 }
+                Picker("Token style", selection: $stylish) {
+                    Text("Pins").tag(false)
+                    Text("Discs").tag(true)
+                }.pickerStyle(.segmented)
                 Text("Choose your color").font(.headline)
                 HStack {
                     ForEach(Seat.allCases, id: \.self) { seat in
                         Button { color = seat } label: {
-                            Image(seat.pinAsset).resizable().scaledToFit().frame(width: 42, height: 46)
+                            Image(stylish ? seat.pinAsset + "-disc" : seat.pinAsset).resizable().scaledToFit().frame(width: 42, height: 46)
                                 .background(color == seat ? Color.white.opacity(0.25) : .clear, in: Circle())
                         }.accessibilityLabel(seat.title).accessibilityAddTraits(color == seat ? .isSelected : [])
                     }
                 }
                 ForEach(0..<(computer ? 1 : count), id: \.self) { i in
-                    TextField("Player \(i + 1)", text: $names[i])
-                        .textFieldStyle(.roundedBorder).accessibilityIdentifier("name-\(i)")
+                    HStack {
+                        TextField("Player \(i + 1)", text: $names[i])
+                            .textFieldStyle(.roundedBorder).accessibilityIdentifier("name-\(i)")
+                        if i > 0 && !computer {
+                            Button(bots.contains(i) ? "Bot" : "Human") {
+                                if !bots.insert(i).inserted { bots.remove(i) }
+                            }.accessibilityLabel("Player \(i + 1) \(bots.contains(i) ? "computer" : "human")")
+                        }
+                    }
                 }
                 Button {
                     session.click()
@@ -135,9 +150,11 @@ struct SetupScreen: View {
 
     private func start() {
         var players = names
-        if computer { players[1] = "Computer" }
+        for i in 1..<count where computer || bots.contains(i) {
+            if players[i].isEmpty { players[i] = count == 2 ? "Computer" : "Computer \(i)" }
+        }
         session.start(MatchSetup(playerCount: count, mode: mode, names: players, rules: rules,
-                                 firstSeat: color, computer: computer))
+                                 firstSeat: color, computer: computer, botPlayers: bots, stylish: stylish))
         dismiss()
     }
 }
@@ -145,6 +162,9 @@ struct SetupScreen: View {
 struct ResultsScreen: View {
     let game: Game
     let session: GameSession
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         ScrollView {
@@ -168,6 +188,43 @@ struct ResultsScreen: View {
                 }.accessibilityLabel("Play again")
                 Button("Home", action: session.home).buttonStyle(SecondaryButton())
             }.padding(24)
-        }.background(GameBackdrop(asset: "homebg"))
+        }.background {
+            GameBackdrop(asset: "homebg")
+            if !reduceMotion {
+                VictoryFireworks(playing: phase == .active)
+                    .blendMode(.screen).ignoresSafeArea().accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+private struct VictoryFireworks: UIViewRepresentable {
+    let playing: Bool
+
+    final class PlayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        let queue = AVQueuePlayer()
+        var looper: AVPlayerLooper?
+    }
+
+    func makeUIView(context: Context) -> PlayerView {
+        let view = PlayerView()
+        if let url = Bundle.main.url(forResource: "Fireworks", withExtension: "mp4"),
+           let layer = view.layer as? AVPlayerLayer {
+            view.queue.isMuted = true
+            view.looper = AVPlayerLooper(player: view.queue, templateItem: AVPlayerItem(url: url))
+            layer.player = view.queue
+            layer.videoGravity = .resizeAspectFill
+        }
+        return view
+    }
+
+    func updateUIView(_ view: PlayerView, context: Context) {
+        if playing { view.queue.play() } else { view.queue.pause() }
+    }
+
+    static func dismantleUIView(_ view: PlayerView, coordinator: ()) {
+        view.queue.pause()
+        view.looper?.disableLooping()
     }
 }

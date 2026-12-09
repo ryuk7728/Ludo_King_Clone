@@ -5,10 +5,10 @@ public enum Seat: Int, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .coral: "Coral"
-        case .jade: "Jade"
-        case .gold: "Gold"
-        case .indigo: "Indigo"
+        case .coral: "Red"
+        case .jade: "Green"
+        case .gold: "Yellow"
+        case .indigo: "Blue"
         }
     }
 }

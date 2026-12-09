@@ -4,6 +4,8 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+        00000000000000000000002C /* Fireworks.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = Fireworks.mp4; sourceTree = "<group>"; };
+        00000000000000000000002D /* Fireworks.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002C /* Fireworks.mp4 */; };
 		000000000000000000000001 /* HomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeScreen.swift; sourceTree = "<group>"; };
 		000000000000000000000002 /* HomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* HomeScreen.swift */; };
 		000000000000000000000003 /* LudoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LudoApp.swift; sourceTree = "<group>"; };
@@ -22,13 +24,13 @@
 		000000000000000000000011 /* LudoApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LudoApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000012 /* LudoAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LudoAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000013 /* App Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000002 /* HomeScreen.swift in Sources */, 000000000000000000000004 /* LudoApp.swift in Sources */, 000000000000000000000006 /* LudoTheme.swift in Sources */, 000000000000000000000008 /* MatchScreen.swift in Sources */, 00000000000000000000000A /* PlayBoard.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
-		000000000000000000000014 /* App Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000000E /* Assets.xcassets in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000014 /* App Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000000E /* Assets.xcassets in Resources */, 00000000000000000000002D /* Fireworks.mp4 in Resources */,); runOnlyForDeploymentPostprocessing = 0; };
 		000000000000000000000015 /* App Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000010 /* LudoCore in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
 		000000000000000000000016 /* UI Test Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000000C /* LudoAppUITests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 		000000000000000000000017 /* UI Test Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		000000000000000000000018 /* UI Test Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		00000000000000000000001C /* Main Group */ = {isa = PBXGroup; children = (000000000000000000000019 /* LudoApp files */, 00000000000000000000001A /* LudoAppUITests files */, 00000000000000000000001B /* Products */,); sourceTree = "<group>"; };
-		000000000000000000000019 /* LudoApp files */ = {isa = PBXGroup; children = (000000000000000000000001 /* HomeScreen.swift */, 000000000000000000000003 /* LudoApp.swift */, 000000000000000000000005 /* LudoTheme.swift */, 000000000000000000000007 /* MatchScreen.swift */, 000000000000000000000009 /* PlayBoard.swift */, 00000000000000000000000D /* Assets.xcassets */,); path = LudoApp; sourceTree = "<group>"; };
+		000000000000000000000019 /* LudoApp files */ = {isa = PBXGroup; children = (000000000000000000000001 /* HomeScreen.swift */, 000000000000000000000003 /* LudoApp.swift */, 000000000000000000000005 /* LudoTheme.swift */, 000000000000000000000007 /* MatchScreen.swift */, 000000000000000000000009 /* PlayBoard.swift */, 00000000000000000000000D /* Assets.xcassets */, 00000000000000000000002C /* Fireworks.mp4 */,); path = LudoApp; sourceTree = "<group>"; };
 		00000000000000000000001A /* LudoAppUITests files */ = {isa = PBXGroup; children = (00000000000000000000000B /* LudoAppUITests.swift */,); path = LudoAppUITests; sourceTree = "<group>"; };
 		00000000000000000000001B /* Products */ = {isa = PBXGroup; children = (000000000000000000000011 /* LudoApp.app */, 000000000000000000000012 /* LudoAppUITests.xctest */,); name = Products; sourceTree = "<group>"; };
 		00000000000000000000001D /* Local LudoCore */ = {isa = XCLocalSwiftPackageReference; relativePath = Packages/LudoCore; };

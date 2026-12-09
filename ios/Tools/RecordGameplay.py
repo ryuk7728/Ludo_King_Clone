@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -71,6 +72,10 @@ def record_gameplay(device: str, directory: Path) -> None:
             recording.kill()
             recording.wait()
             raise RuntimeError("The simulator recorder did not finalize the movie.")
+    container = subprocess.check_output(
+        [simctl, "get_app_container", device, "com.ryuk7728.tableludo", "data"], text=True
+    ).strip()
+    shutil.copyfile(Path(container) / "tmp/gameplay-cues.txt", directory / "gameplay-cues.txt")
     if result:
         raise subprocess.CalledProcessError(result, command)
     if not movie.is_file() or movie.stat().st_size == 0:
