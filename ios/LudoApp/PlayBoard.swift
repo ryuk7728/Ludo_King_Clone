@@ -19,6 +19,13 @@ struct PlayBoard: View {
             BoardArtwork()
                 .rotationEffect(.degrees(Double(turns) * 90))
                 .accessibilityHidden(true)
+            if game.phase == .roll && acceptingMoves {
+                let active = (game.turn.rawValue + turns) % 4
+                TurnOutline()
+                    .frame(width: 6 * cell, height: 6 * cell)
+                    .position(x: (active == 0 || active == 3 ? 3 : 12) * cell,
+                              y: (active < 2 ? 3 : 12) * cell)
+            }
             ForEach(tokens) { token in
                 let moving = motion?.id == token.id
                 let point = (moving ? motion?.point : nil) ?? Board.point(for: token)
@@ -26,7 +33,7 @@ struct PlayBoard: View {
                 let index = cluster.firstIndex(of: token) ?? 0
                 let columns = Int(ceil(sqrt(Double(cluster.count))))
                 let rows = (cluster.count + columns - 1) / columns
-                let distance = cell * 0.77 / Double(columns)
+                let distance = cell * 0.745 / Double(columns)
                 let displayPoint = (0..<turns).reduce(point) { p, _ in BoardPoint(p.column, 14 - p.row) }
                 let x = (displayPoint.column + 0.5) * cell
                     + (Double(index % columns) - Double(columns - 1) / 2) * distance
@@ -44,17 +51,18 @@ struct PlayBoard: View {
                         .background {
                             if !game.setup.stylish {
                                 Circle().fill(
-                                    RadialGradient(colors: [.black.opacity(0.34), .clear], center: .center,
+                                    RadialGradient(colors: [.black.opacity(0.33), .black.opacity(0.25), .clear], center: .center,
                                                    startRadius: 0, endRadius: distance * 0.64)
                                 )
                                 .frame(width: distance * 1.28)
                                 .offset(y: pinHeight * 0.4)
                             }
                         }
-                        .background(alignment: .bottom) {
+                        .background {
                             if legal.contains(token.id) {
                                 SelectionRing()
-                                    .frame(width: distance * 1.6, height: distance * 1.6)
+                                    .frame(width: distance * 1.36, height: distance * 1.36)
+                                    .offset(y: game.setup.stylish ? 0 : pinHeight * 0.4)
                             }
                         }
                         .contentShape(Rectangle())
@@ -79,7 +87,7 @@ struct PlayBoard: View {
                 let labelX: Double = [0.47, 12, 14.53, 3][quadrant]
                 let labelY: Double = [3, 0.47, 12, 14.53][quadrant]
                 Text(game.setup.name(for: seat))
-                    .font(.game(cell * 0.7))
+                    .font(.game(cell * 0.665))
                     .foregroundStyle(.white).shadow(color: .black, radius: 1, y: 1)
                     .lineLimit(1).minimumScaleFactor(0.65).frame(width: cell * 5.5)
                     .rotationEffect(.degrees(angle))
@@ -130,5 +138,17 @@ private struct SelectionRing: View {
             Image("outercircle").resizable().scaledToFit()
                 .rotationEffect(.degrees(reduceMotion ? 0 : 400 * phase))
         }.allowsHitTesting(false)
+    }
+}
+
+private struct TurnOutline: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { tick in
+            let phase = tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.5)
+            let intensity = reduceMotion ? 1.0 : abs(phase * 4 - 1)
+            Rectangle().strokeBorder(.black.opacity(intensity * 109 / 255), lineWidth: 2.8)
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }

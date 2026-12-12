@@ -70,6 +70,7 @@ struct GamePress: ButtonStyle {
 
 struct GamePanel<Content: View>: View {
     let back: () -> Void
+    var setup = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -78,9 +79,9 @@ struct GamePanel<Content: View>: View {
             ScrollView {
                 VStack(spacing: 14) { content() }
                     .padding(.horizontal, 18).padding(.vertical, 28)
-                    .frame(maxWidth: 390)
-                    .background { Image("selectgamebg").resizable() }
-                    .padding(.horizontal, 14).padding(.vertical, 56)
+                    .frame(maxWidth: setup ? 440 : 390)
+                    .background { Image(setup ? "selectgamebg2" : "selectgamebg").resizable() }
+                    .padding(.horizontal, setup ? 0 : 14).padding(.vertical, 56)
                     .frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
             ArtworkButton("backbuttonmain", "Back", "back", 50, action: back)

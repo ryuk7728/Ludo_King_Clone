@@ -38,8 +38,8 @@ struct MatchScreen: View {
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    ArtworkButton("match-menu", "Game menu", "game-menu", 46) { panel = .menu }
-                        .padding(.leading, 12)
+                    ArtworkButton("match-menu", "Game menu", "game-menu", 40) { panel = .menu }
+                        .padding(.leading, 15).padding(.bottom, 14)
                 }
             }.accessibilityHidden(panel != nil)
             if let panel { popup(panel) }
@@ -95,7 +95,7 @@ struct MatchScreen: View {
             .overlay {
                 if active {
                     Button { session.roll(reduceMotion: reduceMotion) } label: {
-                        Color.clear.frame(width: width + 12, height: max(44, stage.trayHeight + 8))
+                        Color.clear.frame(width: stage.targetWidth, height: stage.targetHeight)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(BoardArtworkButtonStyle())

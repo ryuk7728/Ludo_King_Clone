@@ -106,32 +106,23 @@ public struct BoardPreferences: Codable, Equatable, Sendable {
     }
 }
 
-public struct BoardLayout: Equatable, Sendable {
-    public let side: Double
-    public let offset: Double
-
-    public init(width: Double, height: Double, panelHeight: Double, preferences: BoardPreferences) {
-        let padding = min(preferences.padding, max(0, (width - 210) / 2))
-        side = max(0, min(width - 2 * padding, height - panelHeight))
-        let spareHeight = max(0, height - side - panelHeight)
-        offset = preferences.vertical * spareHeight / 2
-    }
-}
-
 /// Board and trays share the Android layout's coordinate system inside the phone's safe area.
 public struct MatchStage: Equatable, Sendable {
     public let side: Double
     public let centerY: Double
     public let trayHeight: Double
     public var trayWidth: Double { trayHeight * 115 / 62 }
+    public var targetWidth: Double { min(127, trayWidth + 2 * inset) }
+    public var targetHeight: Double { max(44, min(70, trayHeight + 13)) }
     public var inset: Double { trayHeight * 15 / 62 }
-    public var gap: Double { trayHeight * 5 / 62 }
+    public var gap: Double { max((targetHeight - trayHeight) / 2, trayHeight * 5 / 62) }
 
     public init(width: Double, height: Double, preferences: BoardPreferences) {
         let padding = min(preferences.padding, max(0, (width - 260) / 2))
         let size = max(0, min(width - 2 * padding, height - 235))
         side = size
-        trayHeight = min(62, size * 62 / 370)
+        // The reference phone has a 432 dp display and 8 dp margins.
+        trayHeight = min(62, size * 62 / 416)
         let space = max(0, height - size)
         let top = min(98, space)
         let bottom = max(top, space - 137)

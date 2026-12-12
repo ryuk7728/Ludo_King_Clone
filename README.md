@@ -2,9 +2,21 @@
 
 Play offline with two to four seats, pass the phone, or assign seats to the computer. Classic supports **1 Token Out**. Quick starts two tokens on the track and ranks each player when their first token reaches home. In Team Up, opposite colors play together. Choose a color and token style at setup and continue a saved match after quitting the app. Open **Board layout** during a match to adjust the vertical position and side padding. The app saves those controls locally.
 
-The project targets iOS 26 and the base iPhone 17. The SwiftUI app uses the match board, pins, dice frames, panels, and gameplay effects from the v8.0.0.280 Android preview. The Swift package owns rules, coordinates, layout math, and saved matches.
+The project targets iOS 26 and the base iPhone 17. The SwiftUI app uses the match board, pins, dice frames, panels, and gameplay effects from the v8.0.0.281 Android preview. The Swift package owns rules, coordinates, layout math, and saved matches.
+
+## Play on iPhone
+
+Create a guest profile, then select **Pass and play** or **Computer**. Choose a mode and tap **Next**. **Play** begins the usual setup. In Classic, **1 Token Out** starts a match directly with one piece on each starting square. During your turn, tap anywhere on your dice panel, including the pin to the side of the die. A white ring shows each piece you can select. The game makes an automatic move when there is only one possible destination from the active track position.
+
+The lower-left menu opens the layout editor. It moves the board, labels and trays together and saves the new position and padding. Use **Save and leave** to return to the lobby. Settings, profile, match and computer results are local to the iPhone. Online services, the shop and tournaments remain unavailable in this offline edition.
 
 ## Verify a build
+
+To compare resources with an Android checkout, run the following from this branch. The check compares SHA-256 digests and excludes the separate Table Ludo app icon.
+
+```sh
+python3 ios/Tools/VerifyResources.py ../Ludo_King_Clone
+```
 
 Run the engine tests on a machine with Swift 6.2. On a Mac with Xcode 26 or later and the iPhone 17 simulator installed, build and run the app from `ios/LudoApp.xcodeproj` or run the commands below.
 
@@ -15,6 +27,8 @@ xcodebuild test -project ios/LudoApp.xcodeproj -scheme LudoApp \
   -destination "platform=iOS Simulator,id=$IPHONE_17_SIMULATOR_UDID" \
   -resultBundlePath ./iPhone17.xcresult ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
 ```
+
+The iPhone workflow exports the guest, home, mode, setup, board and six-roll screenshots from the UI suite. The gameplay demonstration runs separately with deterministic rolls and a separate near-win fixture in a debug-only test session. Simulator recordings omit device audio, so the exporter uses time-stamped playback events and the bundled sound files.
 
 Run the physical-device checklist from the plan on the candidate installed on the base iPhone 17. [iOS port plan](IOS_PORT_PLAN.md)
 

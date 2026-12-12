@@ -29,7 +29,6 @@ final class GameSession {
     private(set) var game: Game?
     private(set) var inMatch = false
     private(set) var preferences: BoardPreferences
-    private(set) var notice: String?
     private(set) var animating = false
     private(set) var rollFrame: Int?
     private(set) var visibleRoll: Int?
@@ -135,7 +134,6 @@ final class GameSession {
         suspend()
         if persist(newGame) {
             game = newGame
-            notice = nil
             inMatch = true
             updateMusic()
             playSound(.start)
@@ -146,7 +144,6 @@ final class GameSession {
         settleAnimation()
         guard var next = game, next.removePlayer(seat), persist(next) else { return }
         game = next
-        notice = nil
     }
 
     func resume() {
@@ -288,13 +285,6 @@ final class GameSession {
             }
             playSound(.victory)
         default: break
-        }
-        notice = switch event {
-        case .passed: "No legal move. Turn passed."
-        case .moved(captured: true, reachedHome: _): "Capture. Roll again."
-        case .moved(captured: false, reachedHome: true): "Token home. Roll again."
-        case let .placed(seat): "\(next.setup.name(for: seat)) finished."
-        default: nil
         }
     }
 

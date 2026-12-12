@@ -61,18 +61,18 @@ struct HomeScreen: View {
     private var lobby: some View {
         GeometryReader { proxy in
             let width = min(proxy.size.width, proxy.size.height * 0.55)
-            let tile = width * 0.32
+            let tile = width * 0.285
             VStack(spacing: 0) {
                 header.frame(height: width * 0.23518)
-                ZStack(alignment: .topTrailing) {
-                    title.frame(maxWidth: .infinity).padding(.top, 12)
-                    VStack(spacing: 0) {
-                        ArtworkButton("settings", "Settings", "settings", 54) { page = .settings }
-                        ArtworkButton("friends", "Friends", "friends", 54) { unavailable = true }
+                HStack(alignment: .top) {
+                    ArtworkButton("exitfromapp", "Guest screen", "guest-screen", 53) { page = .welcome }
+                    Spacer()
+                    VStack(spacing: -4) {
+                        ArtworkButton("settings", "Settings", "settings", 53) { page = .settings }
+                        ArtworkButton("friends", "Friends", "friends", 53) { unavailable = true }
                     }
-                }
-                Spacer(minLength: 4)
-                Grid(horizontalSpacing: width * 0.06, verticalSpacing: 0) {
+                }.frame(height: 68, alignment: .top)
+                Grid(horizontalSpacing: width * 0.10, verticalSpacing: width * 0.055) {
                     GridRow {
                         tileButton("playonline2", "Play online", "online", tile) { unavailable = true }
                         tileButton("playwithfriends", "Play with friends", "friends-match", tile) { unavailable = true }
@@ -82,14 +82,18 @@ struct HomeScreen: View {
                         tileButton("passnplay", "Pass and play", "new-match", tile) { page = .local }
                     }
                 }
+                ZStack {
+                    ArtworkButton("tmnt", "Tournament", "tournament", 70) { unavailable = true }
+                    ArtworkButton("snakesbtn", "Snakes", "snakes", 70) { unavailable = true }
+                        .offset(x: width * 0.29)
+                }
                 if let game = session.game {
                     Button(game.phase == .finished ? "View results" : "Resume match") { session.resume() }
                         .frame(width: 178, height: 48).background { Image("npbtnbg").resizable() }
                         .accessibilityIdentifier("resume-match")
-                } else {
-                    ArtworkButton("tmnt", "Tournament", "tournament", 64) { unavailable = true }
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: 0)
+                Text("TABLE LUDO").font(.game(15)).shadow(color: .black, radius: 2, y: 1)
             }.frame(width: width, height: proxy.size.height).frame(maxWidth: .infinity)
         }
     }
@@ -97,7 +101,7 @@ struct HomeScreen: View {
     private func tileButton(_ image: String, _ label: String, _ id: String, _ width: CGFloat,
                             action: @escaping () -> Void) -> some View {
         Button { session.click(); action() } label: {
-            Image(image).resizable().scaledToFit().frame(width: width, height: width * 1.14)
+            Image(image).resizable().scaledToFit().frame(width: width, height: width)
                 .contentShape(Rectangle())
         }.buttonStyle(GamePress()).accessibilityLabel(label).accessibilityIdentifier(id)
     }
@@ -105,26 +109,32 @@ struct HomeScreen: View {
     private var header: some View {
         ZStack(alignment: .top) {
             Image("topheader").resizable()
-            HStack {
-                ArtworkButton("inventory", "Inventory", "inventory", 55) { unavailable = true }
-                VStack(spacing: 2) {
-                    HStack(spacing: 6) {
-                        Image("coins").resizable().scaledToFit().frame(width: 29)
-                        Text("1,000")
-                        Spacer()
-                        ArtworkButton("shop", "Shop", "shop", 35) { unavailable = true }
-                        Spacer()
-                        Text("100")
-                        Image("diamond").resizable().scaledToFit().frame(width: 22)
-                    }.font(.game(16)).frame(height: 32)
-                        .background { Image("coinndiamondlayoutbg").resizable().frame(height: 22) }
-                    Text(session.profileName).lineLimit(1).font(.game(17))
-                }
+            HStack(alignment: .top, spacing: 4) {
                 Button { page = .stats } label: {
-                    Image(session.avatar).resizable().scaledToFill().frame(width: 54, height: 54)
-                        .clipped().overlay { Image("avatarbg").resizable() }
+                    VStack(spacing: 1) {
+                        Image(session.avatar).resizable().scaledToFill().frame(width: 55, height: 55)
+                            .clipped().overlay { Image("avatarbg").resizable() }
+                            .overlay(alignment: .topLeading) {
+                                Text("1").font(.game(12)).foregroundStyle(.black)
+                                    .frame(width: 20, height: 20)
+                                    .background { Image("xpstar").resizable() }.offset(x: -6, y: -5)
+                            }
+                        Text(session.profileName).lineLimit(1).font(.game(13)).minimumScaleFactor(0.72)
+                            .frame(width: 63)
+                    }
                 }.accessibilityLabel("Profile and statistics").accessibilityIdentifier("profile")
-            }.padding(.horizontal, 7).padding(.top, 5)
+                HStack(spacing: 4) {
+                    Image("coins").resizable().scaledToFit().frame(width: 29)
+                    Text("1,000")
+                    Spacer()
+                    ArtworkButton("shop", "Shop", "shop", 34) { unavailable = true }
+                    Spacer()
+                    Text("100")
+                    Image("diamond").resizable().scaledToFit().frame(width: 22)
+                }.font(.game(16)).frame(height: 20)
+                    .background { Image("coinndiamondlayoutbg").resizable() }
+                ArtworkButton("inventory", "Inventory", "inventory", 64) { unavailable = true }
+            }.padding(.horizontal, 4).padding(.top, 8).frame(maxHeight: .infinity, alignment: .top)
         }
     }
 
@@ -220,7 +230,7 @@ private struct GameSetupScreen: View {
     private var number: Int { mode == .team || rush ? 4 : count }
     private var setup: MatchSetup {
         var resolved = names
-        if computer { resolved[0] = "You" }
+        if computer { resolved[0] = session.profileName }
         for index in 1..<number where computer || bots.contains(index) {
             if resolved[index].isEmpty {
                 resolved[index] = number == 2 ? "Computer" : "Computer \(index)"
@@ -231,7 +241,7 @@ private struct GameSetupScreen: View {
     }
 
     var body: some View {
-        GamePanel(back: { if players { players = false } else { close() } }) {
+        GamePanel(back: { if players { players = false } else { close() } }, setup: true) {
             if players { playerPicker } else { modePicker }
         }
         .confirmationDialog("Replace the saved match?", isPresented: Binding(
@@ -242,44 +252,37 @@ private struct GameSetupScreen: View {
     }
 
     @ViewBuilder private var modePicker: some View {
-        Text(computer ? "Computer" : "Pass and play").font(.game(26)).foregroundStyle(.yellow)
-        Image("selectgametxt").resizable().scaledToFit().frame(height: 25)
         if computer {
+            Text("Computer").font(.game(26)).foregroundStyle(.yellow)
+            Image("selectgametxt").resizable().scaledToFit().frame(height: 25)
             ArtworkButton(rush ? "computerclassicunselectedtab" : "computerclassicselectedtab",
                           "Classic", "Classic", 62) { rush = false }
             ArtworkButton(rush ? "computerrushselectedtab" : "computerrushunselectedtab",
                           "Rush Mode", "Rush Mode", 62) { rush = true }
         } else {
-            ForEach(RuleSet.allCases, id: \.self) { rule in
+            VStack(spacing: 10) {
+                Image("choosetokentxt1").resizable().scaledToFit().frame(height: 23)
+                HStack(spacing: 14) {
+                    ArtworkButton(discs ? "piecetype1unselected" : "piecetype1selected",
+                                  "Pins", "pins", 74) { discs = false }
+                    ArtworkButton(discs ? "piecetype2selected" : "piecetype2unselected",
+                                  "Discs", "discs", 74) { discs = true }
+                }
+            }.frame(maxWidth: .infinity).padding(.vertical, 16)
+                .background { Image("choosetokenbg").resizable() }
+            Image("selectgametxt").resizable().scaledToFit().frame(height: 26)
+            ForEach([RuleSet.classic, .team, .quick], id: \.self) { rule in
                 let stem = rule == .team ? "teamup" : rule.rawValue.lowercased()
                 ArtworkButton(stem + (mode == rule ? "selectedtab" : "unselectedtab"),
-                              rule.rawValue, rule.rawValue, 60) { mode = rule }
-            }
-            Image("choosetokentxt1").resizable().scaledToFit().frame(height: 22)
-            HStack {
-                ArtworkButton(discs ? "piecetype1unselected" : "piecetype1selected",
-                              "Pins", "pins", 65) { discs = false }
-                ArtworkButton(discs ? "piecetype2selected" : "piecetype2unselected",
-                              "Discs", "discs", 65) { discs = true }
+                              rule.rawValue, rule.rawValue, 88) { mode = rule }
             }
         }
-        ArtworkButton("nextbtn", "Next", "setup-next", 59) { players = true }
+        ArtworkButton("nextbtn", "Next", "setup-next", 50) { players = true }
     }
 
     @ViewBuilder private var playerPicker: some View {
-        if mode != .team && !rush {
-            Image("selectplayerstxt").resizable().scaledToFit().frame(height: 23)
-            HStack(spacing: 10) {
-                ForEach(computer ? [2, 4] : [2, 3, 4], id: \.self) { value in
-                    Button { count = value; session.click() } label: {
-                        Text("\(value)P").font(.game(23)).frame(width: 69, height: 54)
-                            .background { Image("npbtnbg").resizable().opacity(count == value ? 1 : 0.4) }
-                    }.accessibilityLabel("\(value)").accessibilityIdentifier("\(value)")
-                }
-            }
-        }
-        Image("choosecolornnametxt").resizable().scaledToFit().frame(height: 24)
-        HStack {
+        Image("choosecolornnametxt").resizable().scaledToFit().frame(height: 23)
+        HStack(spacing: 12) {
             ForEach([Seat.indigo, .coral, .jade, .gold], id: \.self) { seat in
                 ArtworkButton(seat.pinAsset + (discs ? "-disc" : ""), seat.title, seat.title, 45) {
                     first = seat
@@ -299,12 +302,22 @@ private struct GameSetupScreen: View {
                 HStack { player(row * 2); player(row * 2 + 1) }
             }
         } else {
-            ForEach(0..<number, id: \.self) { player($0) }
+            ForEach(0..<number, id: \.self) { player($0).frame(maxWidth: 290) }
         }
-        HStack(spacing: 6) {
-            ArtworkButton("gamemainplaybtn", "Play", "start-match", 55) { requestStart(.classic) }
+        if mode != .team && !rush {
+            HStack(spacing: 12) {
+                ForEach(computer ? [2, 4] : [2, 3, 4], id: \.self) { value in
+                    Button { count = value; session.click() } label: {
+                        Text("\(value)P").font(.game(23)).frame(width: 76, height: 60)
+                            .background { Image("npbtnbg").resizable().opacity(count == value ? 1 : 0.55) }
+                    }.accessibilityLabel("\(value)").accessibilityIdentifier("\(value)")
+                }
+            }
+        }
+        VStack(spacing: -4) {
+            ArtworkButton("gamemainplaybtn", "Play", "start-match", 65) { requestStart(.classic) }
             if !computer && mode == .classic {
-                ArtworkButton("playonetokenoutbtn", "1 Token Out", "1 Token Out", 55) {
+                ArtworkButton("playonetokenoutbtn", "1 Token Out", "1 Token Out", 102) {
                     requestStart(.oneTokenOut)
                 }
             }

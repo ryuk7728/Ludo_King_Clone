@@ -63,6 +63,7 @@ final class LudoAppUITests: XCTestCase {
         app.sliders["side-padding"].adjust(toNormalizedSliderPosition: 0.95)
         app.buttons["close-board-layout"].tap()
 
+        capture("adjusted", app)
         let adjusted = board.frame
         XCTAssertEqual(adjusted.width, adjusted.height, accuracy: 1)
         XCTAssertLessThan(adjusted.width, original.width)
@@ -97,6 +98,7 @@ final class LudoAppUITests: XCTestCase {
         waitForEnabled(die)
         die.tap()
         XCTAssertTrue(app.images["match-results"].waitForExistence(timeout: 25))
+        capture("results", app)
         app.buttons["Play again"].tap()
         XCTAssertTrue(die.waitForExistence(timeout: 25))
         XCTAssertEqual(app.buttons["board-token-3-0"].value as? String, "In yard")
@@ -109,6 +111,7 @@ final class LudoAppUITests: XCTestCase {
         app.buttons["4"].tap()
         app.buttons["1 Token Out"].tap()
         XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 25))
+        capture("four", app)
         for seat in 0..<4 {
             XCTAssertEqual(app.buttons["board-token-\(seat)-0"].value as? String, "On start square")
             XCTAssertEqual(app.buttons["board-token-\(seat)-1"].value as? String, "In yard")
@@ -148,9 +151,17 @@ final class LudoAppUITests: XCTestCase {
         app.launch()
         capture("guest", app)
         app.buttons["guest"].tap()
+        capture("profile", app)
         app.buttons["Avatar 3"].tap()
         app.buttons["save-profile"].tap()
         capture("home", app)
+        app.buttons["settings"].tap()
+        capture("settings", app)
+        let sound = app.buttons["toggle-sound"]
+        XCTAssertEqual(sound.value as? String, "Off")
+        sound.tap()
+        XCTAssertEqual(sound.value as? String, "On")
+        app.buttons["back"].tap()
         app.buttons["new-match"].tap()
         capture("select", app)
         app.buttons["setup-next"].tap()
@@ -159,6 +170,18 @@ final class LudoAppUITests: XCTestCase {
         let tray = app.buttons["roll-die"]
         waitForEnabled(tray)
         capture("board", app)
+        let board = app.descendants(matching: .any).matching(identifier: "ludo-board").firstMatch
+        XCTAssertEqual(board.frame.minX, app.frame.maxX - board.frame.maxX, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(board.frame.minX, 4)
+        XCTAssertLessThanOrEqual(board.frame.maxY, tray.frame.minY)
+        XCTAssertTrue(app.frame.contains(tray.frame))
+        XCTAssertEqual(tray.frame.width, 127, accuracy: 1)
+        XCTAssertEqual(tray.frame.height, 70, accuracy: 1)
+        // Tap the inactive tray mirrored through the board center.
+        app.coordinate(withNormalizedOffset: .zero).withOffset(
+            CGVector(dx: 2 * board.frame.midX - tray.frame.midX, dy: 2 * board.frame.midY - tray.frame.midY)
+        ).tap()
+        XCTAssertTrue(tray.isEnabled)
         tray.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
         waitForEnabled(app.buttons["board-token-3-0"])
         XCTAssertFalse(tray.isEnabled)

@@ -43,25 +43,48 @@ struct StorageAndLayoutTests {
         }
     }
 
-    @Test func adjustmentAddsEqualMarginsAndFitsBothDicePanels() {
-        let normal = BoardLayout(width: 402, height: 640, panelHeight: 128, preferences: .defaults)
-        #expect(normal.side == 386)
-        #expect(normal.offset == 0)
-        for position in [-1.0, 1] {
-            let prefs = BoardPreferences(vertical: position, padding: 30)
-            let layout = BoardLayout(width: 402, height: 640, panelHeight: 128, preferences: prefs)
-            #expect(layout.side == 342)
-            #expect(layout.offset == position * 85)
-            #expect(abs(layout.offset) + (layout.side + 128) / 2 <= 320)
+    @Test func iPhone17UsesTheWholeDicePanel() {
+        let layout = MatchStage(width: 402, height: 778, preferences: .defaults)
+        #expect(layout.side == 386)
+        #expect(layout.centerY == 389)
+        #expect(abs(layout.trayWidth / layout.side - 115.0 / 416) < 0.00001)
+        #expect(layout.targetWidth == 127)
+        #expect(layout.targetHeight == 70)
+        #expect(BoardPreferences(vertical: .nan, padding: .infinity) == .defaults)
+    }
+
+    @Test(arguments: [320.0, 375, 390, 402, 430])
+    func layoutExtremesKeepBothTargetsClearOfBoardAndMenu(width: Double) {
+        let height = width * 1.85
+        for padding in [4.0, 8, 36] {
+            var previous = 0.0
+            for vertical in [-1.0, 0, 1] {
+                let stage = MatchStage(width: width, height: height,
+                                       preferences: BoardPreferences(vertical: vertical, padding: padding))
+                let outerExtent = stage.side / 2 + stage.gap + (stage.trayHeight + stage.targetHeight) / 2
+                #expect(stage.centerY >= previous)
+                #expect(stage.side <= width - 2 * min(padding, 30))
+                #expect(stage.centerY - outerExtent >= 0)
+                #expect(stage.centerY + outerExtent <= height - 46)
+                #expect(stage.targetHeight >= 44)
+                #expect(2 * (stage.targetWidth + stage.inset) < stage.side)
+                #expect(stage.inset + 0.00001 >= (stage.targetWidth - stage.trayWidth) / 2)
+                #expect(stage.gap + stage.trayHeight / 2 >= stage.targetHeight / 2)
+                previous = stage.centerY
+            }
         }
     }
 
-    @Test func smallAreaKeepsTheBoardSquareAndClampsOffset() {
-        let layout = BoardLayout(width: 320, height: 320, panelHeight: 128,
-                                 preferences: BoardPreferences(vertical: -2, padding: 100))
-        #expect(layout.side == 192)
-        #expect(layout.offset == 0)
-        #expect(BoardPreferences(vertical: .nan, padding: .infinity) == .defaults)
+    @Test func secondRollIsRejectedWhileChoosingAToken() {
+        var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic, firstSeat: .indigo))
+        #expect(game.roll(6) == .choose)
+        let waiting = game
+        #expect(game.roll(3) == nil)
+        #expect(game == waiting)
+        #expect(game.move("3-0") != nil)
+        #expect(game.turn == .indigo)
+        #expect(game.roll(4) != nil)
+        #expect(game.turn == .jade)
     }
 
     private func withStore(_ exercise: (MatchStore) throws -> Void) throws {
