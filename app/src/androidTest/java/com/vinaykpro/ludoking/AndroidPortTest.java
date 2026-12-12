@@ -34,33 +34,8 @@ import static org.junit.Assert.fail;
 
 @RunWith(AndroidJUnit4.class)
 public class AndroidPortTest {
-    // The legacy repeating View animation ignores the animator scale on emulators.
-    // Keep the board interactive while ActivityScenario waits for an idle main loop.
-    private final androidx.test.runner.lifecycle.ActivityLifecycleCallback quietBlink = (activity, stage) -> {
-        if (stage != Stage.RESUMED || !(activity instanceof MainActivity)) return;
-        View blink = ((MainActivity) activity).redHomeBlink;
-        blink.getViewTreeObserver().addOnPreDrawListener(() -> {
-            if (blink.getAnimation() != null) blink.clearAnimation();
-            return true;
-        });
-    };
-
-    @org.junit.After
-    public void removeObserver() {
-        ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(quietBlink);
-    }
-
     @Before
     public void useAQuietGuestProfile() {
-        ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(quietBlink);
-        new Thread(() -> {
-            SystemClock.sleep(29000);
-            for (java.util.Map.Entry<Thread, StackTraceElement[]> item : Thread.getAllStackTraces().entrySet()) {
-                if(!item.getKey().getName().matches("main|.*[Ii]nstr.*")) continue;
-                android.util.Log.i("LudoStack", item.getKey().getName());
-                for (StackTraceElement frame : item.getValue()) android.util.Log.i("LudoStack", frame.toString());
-            }
-        }).start();
         Context app = ApplicationProvider.getApplicationContext();
         assertTrue(app.getSharedPreferences("LudoModUser", Context.MODE_PRIVATE).edit()
                 .putBoolean("logged", true).putString("username", "Test Guest")
@@ -382,10 +357,11 @@ public class AndroidPortTest {
 
     @Test
     public void trayEdgeRollsOnceOnlyForTheActivePlayer() {
-        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 2)) {
+        ActivityScenario<MainActivity> scenario = launchMatch(1, 2);
+        try {
             waitFor(scenario, activity -> activity.d.canRoll());
             AtomicInteger rolls = new AtomicInteger();
-            scenario.onActivity(activity -> {
+            duringAnimation(scenario, activity -> {
                 activity.diceRandom = new Random() {
                     @Override
                     public int nextInt(int bound) {
@@ -400,10 +376,28 @@ public class AndroidPortTest {
                 tapAt(activity, tray, 0.06f);
             });
             waitFor(scenario, activity -> activity.currentPlayerDice == 6 && !activity.d.isRolling);
-            scenario.onActivity(activity -> {
+            duringAnimation(scenario, activity -> {
                 activity.findViewById(R.id.bleftdicebg).performClick();
                 assertEquals(1, rolls.get());
             });
+        } finally {
+            duringAnimation(scenario, Activity::finish);
+            scenario.close();
+        }
+    }
+
+    private <T extends Activity> void duringAnimation(ActivityScenario<T> scenario,
+            ActivityScenario.ActivityAction<T> action) {
+        // The emulator may render slower than refresh. Poll game state instead of waiting for idle.
+        java.util.concurrent.FutureTask<Void> work = new java.util.concurrent.FutureTask<>(() -> {
+            scenario.onActivity(action);
+            return null;
+        });
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(work);
+        try {
+            work.get();
+        } catch (Exception error) {
+            throw new AssertionError(error);
         }
     }
 
@@ -526,7 +520,7 @@ public class AndroidPortTest {
         AtomicBoolean found = new AtomicBoolean();
         long deadline = SystemClock.uptimeMillis() + 30_000;
         do {
-            scenario.onActivity(activity -> found.set(condition.check(activity)));
+            duringAnimation(scenario, activity -> found.set(condition.check(activity)));
             if (found.get()) {
                 return;
             }
