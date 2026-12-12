@@ -355,10 +355,41 @@ public class AndroidPortTest {
         assertNotNull(activity.boardLayoutDialog);
     }
 
+    @Test
+    public void trayEdgeRollsOnceOnlyForTheActivePlayer() {
+        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 2)) {
+            waitFor(scenario, activity -> activity.d.canRoll());
+            AtomicInteger rolls = new AtomicInteger();
+            scenario.onActivity(activity -> {
+                activity.diceRandom = new Random() {
+                    @Override
+                    public int nextInt(int bound) {
+                        rolls.incrementAndGet();
+                        return 5;
+                    }
+                };
+                activity.findViewById(R.id.trightdicebg).performClick();
+                assertEquals(0, rolls.get());
+                View tray = activity.findViewById(R.id.bleftdicebg);
+                tapAt(activity, tray, 0.04f);
+                tapAt(activity, tray, 0.06f);
+            });
+            waitFor(scenario, activity -> activity.currentPlayerDice == 6 && !activity.d.isRolling);
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.bleftdicebg).performClick();
+                assertEquals(1, rolls.get());
+            });
+        }
+    }
+
     private void tapToken(MainActivity activity, View token) {
+        tapAt(activity, token, 0.5f);
+    }
+
+    private void tapAt(MainActivity activity, View token, float fraction) {
         int[] location = new int[2];
         token.getLocationInWindow(location);
-        float x = location[0] + token.getWidth() / 2f;
+        float x = location[0] + token.getWidth() * fraction;
         float y = location[1] + token.getHeight() / 2f;
         long time = SystemClock.uptimeMillis();
         MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0);

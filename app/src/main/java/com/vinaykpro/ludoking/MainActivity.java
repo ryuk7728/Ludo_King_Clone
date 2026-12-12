@@ -954,15 +954,19 @@ public class MainActivity extends AppCompatActivity {
             isRolling = false;
             isDiceClickable = true;
 
-            diceImgView.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    if (currentPlayer != null && !currentPlayer.isBot && canRoll()) {
-                        hintArrow.setVisibility(GONE);
-                        roll();
+            // Share the roll guard with the face, including during extra turns.
+            diceImgView.setOnClickListener(view -> rollForHuman());
+            View[] trays = {tLeftLayout, tRightLayout, bLeftLayout, bRightLayout};
+            for (int i = 0; i < trays.length; i++) {
+                final int position = i + 1;
+                trays[i].setOnClickListener(view -> {
+                    if (currentPlayerPosition == position) {
+                        rollForHuman();
                     }
-                }
-            });
+                });
+                // The die itself remains the single accessibility action for rolling.
+                trays[i].setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            }
 
             if(nop==2) {
                 menuremoveplayersbtn.setVisibility(GONE);
@@ -1052,6 +1056,12 @@ public class MainActivity extends AppCompatActivity {
                         bRightImgColor.setImageDrawable(getPieceDrawableByColor("green")); //4
                         break;
                 }
+            }
+        }
+
+        private void rollForHuman() {
+            if (currentPlayer != null && !currentPlayer.isBot) {
+                roll();
             }
         }
 
