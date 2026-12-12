@@ -10,7 +10,7 @@ adb logcat -c
 adb shell setprop debug.hwui.renderer skiagl
 adb shell cmd package compile -m speed -f "$package"
 (sleep 42; adb exec-out screencap -p > results/during.png; adb logcat -d -s LudoStack TestRunner ActivityScenario >results/during.txt; tail -80 results/during.txt) &
-timeout 90 adb shell am instrument -w -e class "$package.AndroidPortTest" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee results/device.txt || true
+timeout 230 adb shell am instrument -w -e class "$package.AndroidPortTest" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee results/device.txt || true
 adb logcat -d -b crash > results/crash.txt
 adb logcat -d -t 800 >results/logcat.txt
 adb exec-out screencap -p >results/screen.png

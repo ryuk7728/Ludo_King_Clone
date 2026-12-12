@@ -34,8 +34,25 @@ import static org.junit.Assert.fail;
 
 @RunWith(AndroidJUnit4.class)
 public class AndroidPortTest {
+    // The legacy repeating View animation ignores the animator scale on emulators.
+    // Keep the board interactive while ActivityScenario waits for an idle main loop.
+    private final androidx.test.runner.lifecycle.ActivityLifecycleCallback quietBlink = (activity, stage) -> {
+        if (stage != Stage.RESUMED || !(activity instanceof MainActivity)) return;
+        View blink = ((MainActivity) activity).redHomeBlink;
+        blink.getViewTreeObserver().addOnPreDrawListener(() -> {
+            if (blink.getAnimation() != null) blink.clearAnimation();
+            return true;
+        });
+    };
+
+    @org.junit.After
+    public void removeObserver() {
+        ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(quietBlink);
+    }
+
     @Before
     public void useAQuietGuestProfile() {
+        ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(quietBlink);
         new Thread(() -> {
             SystemClock.sleep(29000);
             for (java.util.Map.Entry<Thread, StackTraceElement[]> item : Thread.getAllStackTraces().entrySet()) {
