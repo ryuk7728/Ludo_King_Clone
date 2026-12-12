@@ -25,14 +25,15 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          heap-size: 512M
+          ram-size: 4096M
           script: |
             adb shell wm size 1080x2400
             adb shell wm density 400
-            bash gradlew connectedDebugAndroidTest
+            bash .github/device.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Android-checks
           path: |
-            app/build/reports/androidTests/
-            app/build/outputs/connected_android_test_additional_output/
+            results/

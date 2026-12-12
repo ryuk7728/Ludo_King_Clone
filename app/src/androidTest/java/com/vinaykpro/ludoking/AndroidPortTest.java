@@ -405,7 +405,7 @@ public class AndroidPortTest {
     }
 
     private void capture(String scene) throws Exception {
-        String dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir");
+        String dir = InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir().getAbsolutePath();
         android.graphics.Bitmap frame = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, scene + ".png"))) {
             frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
