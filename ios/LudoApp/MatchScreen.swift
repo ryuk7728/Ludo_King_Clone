@@ -48,6 +48,14 @@ struct MatchScreen: View {
             if !reduceMotion { try? await Task.sleep(for: .milliseconds(450)) }
             intro = false
         }
+        .task(id: ready ? game : nil) {
+            #if DEBUG
+            guard ready, ProcessInfo.processInfo.arguments.contains("--auto-demo") else { return }
+            do { try await Task.sleep(for: .milliseconds(920)) } catch { return }
+            if game.phase == .roll { session.roll(reduceMotion: false) }
+            else if let token = game.legalMoves.first { session.move(token.id, reduceMotion: false) }
+            #endif
+        }
         .task(id: bot && ready ? game : nil) {
             guard bot && ready else { return }
             do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
