@@ -12,11 +12,13 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
 
 import com.google.android.material.slider.Slider;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,8 +36,25 @@ import static org.junit.Assert.fail;
 
 @RunWith(AndroidJUnit4.class)
 public class AndroidPortTest {
+    // The legacy repeating View animation ignores the animator scale on emulators.
+    // Keep the board interactive while ActivityScenario waits for an idle main loop.
+    private final ActivityLifecycleCallback quietBlink = (activity, stage) -> {
+        if (stage != Stage.RESUMED || !(activity instanceof MainActivity)) return;
+        View blink = ((MainActivity) activity).redHomeBlink;
+        blink.getViewTreeObserver().addOnPreDrawListener(() -> {
+            if (blink.getAnimation() != null) blink.clearAnimation();
+            return true;
+        });
+    };
+
+    @After
+    public void removeObserver() {
+        ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(quietBlink);
+    }
+
     @Before
     public void useAQuietGuestProfile() {
+        ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(quietBlink);
         Context app = ApplicationProvider.getApplicationContext();
         assertTrue(app.getSharedPreferences("LudoModUser", Context.MODE_PRIVATE).edit()
                 .putBoolean("logged", true).putString("username", "Test Guest")
