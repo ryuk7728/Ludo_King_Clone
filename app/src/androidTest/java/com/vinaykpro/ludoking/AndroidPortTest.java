@@ -37,7 +37,7 @@ public class AndroidPortTest {
     @Before
     public void useAQuietGuestProfile() {
         new Thread(() -> {
-            SystemClock.sleep(11500);
+            SystemClock.sleep(29000);
             for (java.util.Map.Entry<Thread, StackTraceElement[]> item : Thread.getAllStackTraces().entrySet()) {
                 if(!item.getKey().getName().matches("main|.*[Ii]nstr.*")) continue;
                 android.util.Log.i("LudoStack", item.getKey().getName());

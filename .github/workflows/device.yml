@@ -7,6 +7,10 @@ permissions:
 jobs:
   emulator:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -21,19 +25,19 @@ jobs:
           bash gradlew --no-daemon assembleDebug assembleDebugAndroidTest
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           arch: x86_64
-          target: google_apis
+          target: default
           profile: pixel_6
           heap-size: 512M
           ram-size: 4096M
           script: |
-            adb shell wm size 756x1680
-            adb shell wm density 280
+            adb shell wm size 540x1200
+            adb shell wm density 200
             bash .github/device.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Android-checks
+          name: Android-checks-${{ matrix.api }}
           path: |
             results/
