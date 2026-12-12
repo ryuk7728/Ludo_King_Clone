@@ -21,15 +21,15 @@ jobs:
           bash gradlew --no-daemon assembleDebug assembleDebugAndroidTest
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 35
           arch: x86_64
           target: google_apis
           profile: pixel_6
           heap-size: 512M
           ram-size: 4096M
           script: |
-            adb shell wm size 1080x2400
-            adb shell wm density 400
+            adb shell wm size 756x1680
+            adb shell wm density 280
             bash .github/device.sh
       - uses: actions/upload-artifact@v4
         if: always()

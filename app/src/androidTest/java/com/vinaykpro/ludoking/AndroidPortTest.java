@@ -36,6 +36,14 @@ import static org.junit.Assert.fail;
 public class AndroidPortTest {
     @Before
     public void useAQuietGuestProfile() {
+        new Thread(() -> {
+            SystemClock.sleep(11500);
+            for (java.util.Map.Entry<Thread, StackTraceElement[]> item : Thread.getAllStackTraces().entrySet()) {
+                if(!item.getKey().getName().matches("main|.*[Ii]nstr.*")) continue;
+                android.util.Log.i("LudoStack", item.getKey().getName());
+                for (StackTraceElement frame : item.getValue()) android.util.Log.i("LudoStack", frame.toString());
+            }
+        }).start();
         Context app = ApplicationProvider.getApplicationContext();
         assertTrue(app.getSharedPreferences("LudoModUser", Context.MODE_PRIVATE).edit()
                 .putBoolean("logged", true).putString("username", "Test Guest")
