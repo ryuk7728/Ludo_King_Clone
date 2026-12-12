@@ -98,11 +98,11 @@ public struct BoardPreferences: Codable, Equatable, Sendable {
     public private(set) var padding: Double
     public static let defaults = BoardPreferences()
     public static let verticalRange = -1.0...1.0
-    public static let paddingRange = 6.0...36.0
+    public static let paddingRange = 4.0...36.0
 
-    public init(vertical: Double = 0, padding: Double = 12) {
+    public init(vertical: Double = 0, padding: Double = 8) {
         self.vertical = vertical.isFinite ? min(1, max(-1, vertical)) : 0
-        self.padding = padding.isFinite ? min(36, max(6, padding)) : 12
+        self.padding = padding.isFinite ? min(36, max(4, padding)) : 8
     }
 }
 
@@ -115,5 +115,28 @@ public struct BoardLayout: Equatable, Sendable {
         side = max(0, min(width - 2 * padding, height - panelHeight))
         let spareHeight = max(0, height - side - panelHeight)
         offset = preferences.vertical * spareHeight / 2
+    }
+}
+
+/// Board and trays share the Android layout's coordinate system inside the phone's safe area.
+public struct MatchStage: Equatable, Sendable {
+    public let side: Double
+    public let centerY: Double
+    public let trayHeight: Double
+    public var trayWidth: Double { trayHeight * 115 / 62 }
+    public var inset: Double { trayHeight * 15 / 62 }
+    public var gap: Double { trayHeight * 5 / 62 }
+
+    public init(width: Double, height: Double, preferences: BoardPreferences) {
+        let padding = min(preferences.padding, max(0, (width - 260) / 2))
+        let size = max(0, min(width - 2 * padding, height - 235))
+        side = size
+        trayHeight = min(62, size * 62 / 370)
+        let space = max(0, height - size)
+        let top = min(98, space)
+        let bottom = max(top, space - 137)
+        let middle = min(bottom, max(top, space / 2))
+        let travel = preferences.vertical < 0 ? middle - top : bottom - middle
+        centerY = size / 2 + middle + travel * preferences.vertical
     }
 }

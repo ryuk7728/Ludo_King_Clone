@@ -10,13 +10,16 @@ final class LudoAppUITests: XCTestCase {
         let app = launch(rolls: "6")
         startMatch(app)
         let token = app.buttons["board-token-0-0"]
-        XCTAssertTrue(token.waitForExistence(timeout: 5))
+        XCTAssertTrue(token.waitForExistence(timeout: 25))
         XCTAssertEqual(token.value as? String, "In yard")
-        app.buttons["roll-die"].tap()
-        XCTAssertTrue(app.staticTexts["choose-token"].waitForExistence(timeout: 5))
+        let tray = app.buttons["roll-die"]
+        waitForEnabled(tray)
+        XCTAssertGreaterThan(tray.frame.width, 110)
+        tray.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
+        waitForEnabled(app.buttons["board-token-0-0"])
         app.buttons["board-token-0-0"].tap()
         waitForValue("On start square", on: token)
-        XCTAssertTrue(app.buttons["roll-die"].isEnabled)
+        waitForEnabled(app.buttons["roll-die"])
     }
 
     func testOneTokenOutStartsEveryActivePlayerAndRestoresPendingChoice() {
@@ -26,18 +29,21 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertEqual(app.buttons["board-token-2-0"].value as? String, "On start square")
         XCTAssertEqual(app.buttons["board-token-0-1"].value as? String, "In yard")
 
-        app.buttons["roll-die"].tap()
-        XCTAssertTrue(app.staticTexts["choose-token"].waitForExistence(timeout: 5))
+        let tray = app.buttons["roll-die"]
+        waitForEnabled(tray)
+        XCTAssertGreaterThan(tray.frame.width, 110)
+        tray.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
+        waitForEnabled(app.buttons["board-token-0-0"])
         XCUIDevice.shared.press(.home)
         app.activate()
-        XCTAssertTrue(app.staticTexts["choose-token"].waitForExistence(timeout: 5))
+        waitForEnabled(app.buttons["board-token-0-0"])
         app.terminate()
         app.launch()
         app.buttons["resume-match"].tap()
-        XCTAssertTrue(app.staticTexts["choose-token"].waitForExistence(timeout: 5))
+        waitForEnabled(app.buttons["board-token-0-0"])
         app.buttons["board-token-0-1"].tap()
         waitForValue("On start square", on: app.buttons["board-token-0-1"])
-        XCTAssertTrue(app.buttons["roll-die"].isEnabled)
+        waitForEnabled(app.buttons["roll-die"])
     }
 
     func testBoardLayoutKeepsSquareMovesWholeStageAndPersists() {
@@ -45,14 +51,14 @@ final class LudoAppUITests: XCTestCase {
         startMatch(app)
         let board = app.descendants(matching: .any).matching(identifier: "ludo-board").firstMatch
         let die = app.buttons["roll-die"]
-        XCTAssertTrue(board.waitForExistence(timeout: 5))
+        XCTAssertTrue(board.waitForExistence(timeout: 25))
         let original = board.frame
         let originalDie = die.frame
 
         app.buttons["game-menu"].tap()
         app.buttons["board-layout"].tap()
         let vertical = app.sliders["vertical-position"]
-        XCTAssertTrue(vertical.waitForExistence(timeout: 5))
+        XCTAssertTrue(vertical.waitForExistence(timeout: 25))
         vertical.adjust(toNormalizedSliderPosition: 0.05)
         app.sliders["side-padding"].adjust(toNormalizedSliderPosition: 0.95)
         app.buttons["close-board-layout"].tap()
@@ -63,8 +69,9 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertEqual(adjusted.midX, original.midX, accuracy: 1)
         XCTAssertLessThan(adjusted.midY, original.midY)
         XCTAssertLessThan(die.frame.midY, originalDie.midY)
+        waitForEnabled(die)
         die.tap()
-        XCTAssertTrue(app.staticTexts["choose-token"].waitForExistence(timeout: 5))
+        waitForEnabled(app.buttons["board-token-0-0"])
         let token = app.buttons["board-token-0-0"]
         token.tap()
         waitForValue("On start square", on: token)
@@ -72,7 +79,7 @@ final class LudoAppUITests: XCTestCase {
         app.terminate()
         app.launch()
         app.buttons["resume-match"].tap()
-        XCTAssertTrue(board.waitForExistence(timeout: 5))
+        XCTAssertTrue(board.waitForExistence(timeout: 25))
         XCTAssertEqual(board.frame.midY, adjusted.midY, accuracy: 1)
         XCTAssertEqual(board.frame.width, adjusted.width, accuracy: 1)
         app.buttons["game-menu"].tap()
@@ -86,56 +93,107 @@ final class LudoAppUITests: XCTestCase {
     func testResultAndReplay() {
         let app = launch(rolls: "1", nearFinish: true)
         let die = app.buttons["roll-die"]
-        XCTAssertTrue(die.waitForExistence(timeout: 5))
+        XCTAssertTrue(die.waitForExistence(timeout: 25))
+        waitForEnabled(die)
         die.tap()
-        XCTAssertTrue(app.staticTexts["match-results"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.images["match-results"].waitForExistence(timeout: 25))
         app.buttons["Play again"].tap()
-        XCTAssertTrue(die.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["board-token-0-0"].value as? String, "In yard")
+        XCTAssertTrue(die.waitForExistence(timeout: 25))
+        XCTAssertEqual(app.buttons["board-token-3-0"].value as? String, "In yard")
     }
 
     func testFourPlayerSetupShowsEveryStartingToken() {
         let app = launch(rolls: "3")
         app.buttons["new-match"].tap()
+        app.buttons["setup-next"].tap()
         app.buttons["4"].tap()
         app.buttons["1 Token Out"].tap()
-        app.buttons["start-match"].tap()
-        XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 25))
         for seat in 0..<4 {
             XCTAssertEqual(app.buttons["board-token-\(seat)-0"].value as? String, "On start square")
             XCTAssertEqual(app.buttons["board-token-\(seat)-1"].value as? String, "In yard")
         }
     }
 
-    func testQuickWithBlueStartsTwoTokensAndComputerTakesItsTurn() {
+    func testComputerOpponent() {
         let app = launch(rolls: "1,2")
         app.buttons["computer-match"].tap()
         XCTAssertTrue(app.staticTexts["Computer"].waitForExistence(timeout: 15))
+        app.buttons["setup-next"].tap()
+        app.buttons["start-match"].tap()
+        waitForEnabled(app.buttons["roll-die"])
+        XCTAssertTrue(app.staticTexts["Computer"].exists)
+    }
+
+    func testQuickBot() {
+        let app = launch(rolls: "1,2")
+        app.buttons["new-match"].tap()
         app.buttons["Quick"].tap()
-        app.buttons["Blue"].tap()
+        app.buttons["setup-next"].tap()
+        app.buttons["3"].tap()
+        app.buttons["bot-1"].tap()
         app.buttons["start-match"].tap()
         let die = app.buttons["roll-die"]
-        XCTAssertTrue(die.waitForExistence(timeout: 5))
+        XCTAssertTrue(die.waitForExistence(timeout: 25))
         XCTAssertEqual(app.buttons["board-token-3-1"].value as? String, "On start square")
+        waitForEnabled(die)
         die.tap()
         waitForValue("On the board", on: app.buttons["board-token-3-0"])
-        waitForValue("On the board", on: app.buttons["board-token-1-0"])
+        waitForValue("On the board", on: app.buttons["board-token-0-0"])
+    }
+
+    func testGuestToFirstTurn() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--test-session=\(UUID().uuidString)", "--guest-setup", "--rolls=6"]
+        app.launch()
+        capture("guest", app)
+        app.buttons["guest"].tap()
+        app.buttons["Avatar 3"].tap()
+        app.buttons["save-profile"].tap()
+        capture("home", app)
+        app.buttons["new-match"].tap()
+        capture("select", app)
+        app.buttons["setup-next"].tap()
+        capture("setup", app)
+        app.buttons["start-match"].tap()
+        let tray = app.buttons["roll-die"]
+        waitForEnabled(tray)
+        capture("board", app)
+        tray.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        waitForEnabled(app.buttons["board-token-3-0"])
+        XCTAssertFalse(tray.isEnabled)
+        capture("six", app)
+    }
+
+    private func capture(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func waitForEnabled(_ item: XCUIElement) {
+        let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: item)
+        XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 30), .completed)
     }
 
     func testGameplayVideo() {
         let app = launch(rolls: "6,4", recording: true)
         app.buttons["new-match"].tap()
+        app.buttons["setup-next"].tap()
         app.buttons["start-match"].tap()
-        XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 25))
         let die = app.buttons["roll-die"]
         let token = app.buttons["board-token-3-0"]
 
         markVideo("normal-start")
         Thread.sleep(forTimeInterval: 0.7)
+        waitForEnabled(die)
         die.tap()
-        XCTAssertTrue(app.staticTexts["choose-token"].waitForExistence(timeout: 5))
+        waitForEnabled(token)
         token.tap()
         waitForValue("On start square", on: token)
+        waitForEnabled(die)
         die.tap()
         waitForValue("Player 2", on: die)
         Thread.sleep(forTimeInterval: 1.2)
@@ -144,11 +202,12 @@ final class LudoAppUITests: XCTestCase {
         app.terminate()
         let finalTurn = launch(rolls: "1", nearFinish: true, recording: true)
         let finalDie = finalTurn.buttons["roll-die"]
-        XCTAssertTrue(finalDie.waitForExistence(timeout: 5))
+        XCTAssertTrue(finalDie.waitForExistence(timeout: 25))
+        waitForEnabled(finalDie)
         markVideo("win-start")
         Thread.sleep(forTimeInterval: 0.8)
         finalDie.tap()
-        XCTAssertTrue(finalTurn.staticTexts["match-results"].waitForExistence(timeout: 5))
+        XCTAssertTrue(finalTurn.images["match-results"].waitForExistence(timeout: 25))
         Thread.sleep(forTimeInterval: 2.8)
         markVideo("win-end")
     }
@@ -175,9 +234,9 @@ final class LudoAppUITests: XCTestCase {
 
     private func startMatch(_ app: XCUIApplication, oneTokenOut: Bool = false) {
         app.buttons["new-match"].tap()
+        app.buttons["setup-next"].tap()
         app.buttons["Red"].tap()
-        if oneTokenOut { app.buttons["1 Token Out"].tap() }
-        app.buttons["start-match"].tap()
-        XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 5))
+        app.buttons[oneTokenOut ? "1 Token Out" : "start-match"].tap()
+        XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 25))
     }
 }

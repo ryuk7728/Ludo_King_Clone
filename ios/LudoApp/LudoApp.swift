@@ -8,9 +8,12 @@ import UIKit
 struct LudoApp: App {
     @State private var session = GameSession()
 
+    init() { LudoTheme.loadFont() }
+
     var body: some Scene {
         WindowGroup {
             LudoScreen(session: session)
+                .environment(session)
                 .preferredColorScheme(.dark)
         }
     }
@@ -33,6 +36,18 @@ final class GameSession {
     private(set) var movingToken: MovingToken?
     private(set) var soundEnabled = true
     var error: String?
+    private(set) var profileName = ""
+    private(set) var avatar = "dpdefault"
+    private(set) var wins = 0
+    private(set) var losses = 0
+
+    func saveProfile(name: String, avatar: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        profileName = clean.isEmpty ? "Guest" : String(clean.prefix(24))
+        self.avatar = avatar
+        defaults.set(profileName, forKey: "guest.name")
+        defaults.set(avatar, forKey: "guest.avatar")
+    }
 
     private(set) var musicEnabled = true
     private var foreground = false
@@ -83,6 +98,10 @@ final class GameSession {
         }
         #endif
         defaults = preferencesStore
+        profileName = preferencesStore.string(forKey: "guest.name") ?? ""
+        avatar = preferencesStore.string(forKey: "guest.avatar") ?? "dpdefault"
+        wins = preferencesStore.integer(forKey: "stats.wins")
+        losses = preferencesStore.integer(forKey: "stats.losses")
         soundEnabled = directory == support && (defaults.object(forKey: "match.sound") as? Bool ?? true)
         musicEnabled = directory == support && (defaults.object(forKey: "menu.music") as? Bool ?? true)
         store = MatchStore(file: directory.appending(path: "match.json"))
@@ -92,6 +111,9 @@ final class GameSession {
         )
         #if DEBUG
         if recordDemoAudio { soundEnabled = true }
+        if directory != support && !args.contains("--guest-setup") && profileName.isEmpty {
+            profileName = "Test Guest"
+        }
         #endif
         do {
             game = try store.load()
@@ -258,7 +280,13 @@ final class GameSession {
         switch event {
         case .moved(captured: true, reachedHome: _): playSound(.capture)
         case .moved(captured: false, reachedHome: true), .placed: playSound(.home)
-        case .finished: playSound(.victory)
+        case .finished:
+            if next.setup.computers.count == next.setup.seats.count - 1 {
+                if next.standings.last == next.setup.firstSeat { losses += 1 } else { wins += 1 }
+                defaults.set(wins, forKey: "stats.wins")
+                defaults.set(losses, forKey: "stats.losses")
+            }
+            playSound(.victory)
         default: break
         }
         notice = switch event {
@@ -350,6 +378,7 @@ struct LudoScreen: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(LudoTheme.accent)
+        .foregroundStyle(.white)
         .onChange(of: phase, initial: true) { _, newPhase in
             session.setForeground(newPhase == .active)
         }

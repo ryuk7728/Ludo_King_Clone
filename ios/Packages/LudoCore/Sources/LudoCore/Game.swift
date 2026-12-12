@@ -55,7 +55,7 @@ public struct MatchSetup: Codable, Equatable, Sendable {
 #if DEBUG
 extension Game {
     public static func finishingTestMatch() -> Game {
-        var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic))
+        var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic, firstSeat: .indigo))
         for index in 0..<3 { game.tokens[index].position = .home }
         game.tokens[3].position = .moving(55)
         return game

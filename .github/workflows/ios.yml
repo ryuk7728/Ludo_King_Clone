@@ -2,7 +2,7 @@ name: iPhone 17
 
 on:
   push:
-    branches: [ios-port]
+    branches: [ios-native]
     tags: ['ios-testflight-*', 'ios-gameplay-*']
 
 permissions:
@@ -10,8 +10,7 @@ permissions:
 
 jobs:
   simulator:
-    # The Intel image includes the iPhone 17 simulator and uses a separate runner pool.
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +49,15 @@ jobs:
             -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/iPhone17.xcresult" \
             -skip-testing:LudoAppUITests/LudoAppUITests/testGameplayVideo \
             ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
+      - name: Export iPhone 17 reference screens
+        if: always() && !startsWith(github.ref, 'refs/tags/ios-gameplay-') && steps.device.outcome == 'success'
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iPhone17.xcresult" --output-path "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@v4
+        if: always() && !startsWith(github.ref, 'refs/tags/ios-gameplay-')
+        with:
+          name: iPhone-17-screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
       - name: Record the gameplay demonstration
         id: record
         if: startsWith(github.ref, 'refs/tags/ios-gameplay-')

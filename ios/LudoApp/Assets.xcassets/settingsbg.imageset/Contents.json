@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "settingsbg.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "version": 1,
+    "author": "xcode"
+  }
+}

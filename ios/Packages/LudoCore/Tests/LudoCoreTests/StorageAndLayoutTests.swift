@@ -45,7 +45,7 @@ struct StorageAndLayoutTests {
 
     @Test func adjustmentAddsEqualMarginsAndFitsBothDicePanels() {
         let normal = BoardLayout(width: 402, height: 640, panelHeight: 128, preferences: .defaults)
-        #expect(normal.side == 378)
+        #expect(normal.side == 386)
         #expect(normal.offset == 0)
         for position in [-1.0, 1] {
             let prefs = BoardPreferences(vertical: position, padding: 30)

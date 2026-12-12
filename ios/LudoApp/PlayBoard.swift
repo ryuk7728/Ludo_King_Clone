@@ -53,13 +53,19 @@ struct PlayBoard: View {
                         }
                         .background(alignment: .bottom) {
                             if legal.contains(token.id) {
-                                Circle().strokeBorder(.yellow, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
+                                SelectionRing()
                                     .frame(width: distance * 1.6, height: distance * 1.6)
                             }
                         }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(BoardArtworkButtonStyle())
+                .keyframeAnimator(initialValue: 1.0, trigger: moving && !reduceMotion ? point : nil) { view, scale in
+                    view.scaleEffect(scale, anchor: .bottom)
+                } keyframes: { _ in
+                    LinearKeyframe(moving && !reduceMotion ? 1.4 : 1, duration: 0.1)
+                    LinearKeyframe(1, duration: 0.09)
+                }
                 .position(x: x, y: game.setup.stylish ? y : y - pinHeight * 0.4)
                 .disabled(!acceptingMoves || !legal.contains(token.id))
                 .accessibilityLabel("\(game.setup.name(for: token.seat)), token \(token.slot + 1)")
@@ -69,14 +75,15 @@ struct PlayBoard: View {
             }
             ForEach(game.playingSeats, id: \.self) { seat in
                 let quadrant = (seat.rawValue + turns) % 4
-                let top = quadrant < 2
+                let angle: Double = [90, 180, -90, 0][quadrant]
+                let labelX: Double = [0.47, 12, 14.53, 3][quadrant]
+                let labelY: Double = [3, 0.47, 12, 14.53][quadrant]
                 Text(game.setup.name(for: seat))
-                    .font(.system(size: cell * 0.61, weight: .bold))
+                    .font(.game(cell * 0.7))
                     .foregroundStyle(.white).shadow(color: .black, radius: 1, y: 1)
                     .lineLimit(1).minimumScaleFactor(0.65).frame(width: cell * 5.5)
-                    .rotationEffect(.degrees(top ? 180 : 0))
-                    .position(x: (quadrant == 0 || quadrant == 3 ? 3 : 12) * cell,
-                              y: (top ? 0.42 : 14.58) * cell)
+                    .rotationEffect(.degrees(angle))
+                    .position(x: labelX * cell, y: labelY * cell)
                     .allowsHitTesting(false)
             }
         }
@@ -111,5 +118,17 @@ struct BoardArtwork: View {
             .interpolation(.high)
             .aspectRatio(1, contentMode: .fit)
             .rotationEffect(.degrees(90))
+    }
+}
+
+private struct SelectionRing: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { tick in
+            let phase = tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9)
+            Image("outercircle").resizable().scaledToFit()
+                .rotationEffect(.degrees(reduceMotion ? 0 : 400 * phase))
+        }.allowsHitTesting(false)
     }
 }
