@@ -382,6 +382,36 @@ public class AndroidPortTest {
         }
     }
 
+    @Test
+    public void screenReferences() throws Exception {
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            SystemClock.sleep(1600);
+            capture("home");
+            home.onActivity(a -> a.passnplay.performClick());
+            SystemClock.sleep(700);
+            capture("select");
+            home.onActivity(a -> a.pnpnext.performClick());
+            SystemClock.sleep(700);
+            capture("setup");
+        }
+        try (ActivityScenario<MainActivity> match = launchMatch(1, 2)) {
+            waitFor(match, a -> a.d.canRoll());
+            SystemClock.sleep(650);
+            capture("board");
+            roll(match, 6);
+            SystemClock.sleep(700);
+            capture("six");
+        }
+    }
+
+    private void capture(String scene) throws Exception {
+        String dir = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir");
+        android.graphics.Bitmap frame = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, scene + ".png"))) {
+            frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
     private void tapToken(MainActivity activity, View token) {
         tapAt(activity, token, 0.5f);
     }
