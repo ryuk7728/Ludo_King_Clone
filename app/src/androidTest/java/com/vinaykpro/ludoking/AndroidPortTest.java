@@ -356,33 +356,47 @@ public class AndroidPortTest {
     }
 
     @Test
-    public void trayEdgeRollsOnceOnlyForTheActivePlayer() {
-        ActivityScenario<MainActivity> scenario = launchMatch(1, 2);
+    public void trayEdgeRollsOnceOnlyForTheActivePlayer() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        android.app.Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        AtomicReference<MainActivity> match = new AtomicReference<>();
+        AtomicInteger rolls = new AtomicInteger();
+        app.startActivity(new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("nop", 2).putExtra("type", 1).putExtra("color", "blue")
+                .putExtra("normalPiece", true)
+                .putExtra("player2name", "Player 2").putExtra("player3name", "Player 1"));
+        for(int i=0;i<160 && match.get()==null;i++) {
+            SystemClock.sleep(100);
+            inst.runOnMainSync(() -> {
+                for (Activity a : ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED))
+                    if (a instanceof MainActivity && ((MainActivity)a).d.canRoll()) match.set((MainActivity)a);
+            });
+        }
+        MainActivity game=match.get();
+        assertNotNull(game);
         try {
-            waitFor(scenario, activity -> activity.d.canRoll());
-            AtomicInteger rolls = new AtomicInteger();
-            duringAnimation(scenario, activity -> {
-                activity.diceRandom = new Random() {
-                    @Override
-                    public int nextInt(int bound) {
-                        rolls.incrementAndGet();
-                        return 5;
-                    }
+            inst.runOnMainSync(() -> {
+                game.diceRandom = new Random() {
+                    @Override public int nextInt(int bound) { rolls.incrementAndGet();return 5; }
                 };
-                activity.findViewById(R.id.trightdicebg).performClick();
-                assertEquals(0, rolls.get());
-                View tray = activity.findViewById(R.id.bleftdicebg);
-                tapAt(activity, tray, 0.04f);
-                tapAt(activity, tray, 0.06f);
+                game.findViewById(R.id.trightdicebg).performClick();
             });
-            waitFor(scenario, activity -> activity.currentPlayerDice == 6 && !activity.d.isRolling);
-            duringAnimation(scenario, activity -> {
-                activity.findViewById(R.id.bleftdicebg).performClick();
-                assertEquals(1, rolls.get());
+            assertEquals(0,rolls.get());
+            inst.runOnMainSync(() -> {
+                tapAt(game, game.findViewById(R.id.bleftdicebg), 0.04f);
+                tapAt(game, game.findViewById(R.id.bleftdicebg), 0.06f);
             });
+            SystemClock.sleep(1800);
+            assertEquals(1,rolls.get());
+            AtomicInteger value=new AtomicInteger();
+            inst.runOnMainSync(() -> {
+                value.set(game.currentPlayerDice);
+                game.findViewById(R.id.bleftdicebg).performClick();
+            });
+            assertEquals(6,value.get());
+            assertEquals(1,rolls.get());
         } finally {
-            duringAnimation(scenario, Activity::finish);
-            scenario.close();
+            inst.runOnMainSync(game::finish);
         }
     }
 
