@@ -1,0 +1,20 @@
+name: Publish motion comparison
+on:
+  push:
+    branches: [iphone-motion-clips]
+permissions:
+  contents: write
+jobs:
+  clips:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Publish the two simulator clips
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create ios-gameplay-motion-r3-xcode26 --verify-tag --prerelease \
+            --title "iPhone 17 · Token movement and turn indicator" \
+            --notes-file gameplay/README.md gameplay/*.mp4
