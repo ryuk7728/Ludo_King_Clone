@@ -2531,6 +2531,8 @@ public class MainActivity extends AppCompatActivity {
         style.check(motion.slide ? R.id.token_slide : R.id.token_hop);
         token.setValue(motion.tokenPercent);
         ring.setValue(motion.ringPercent);
+        bindSpeedButtons(controls, token, R.id.token_minus, R.id.token_plus);
+        bindSpeedButtons(controls, ring, R.id.ring_minus, R.id.ring_plus);
         token.setLabelFormatter(this::speedLabel);
         ring.setLabelFormatter(this::speedLabel);
         updateSpeedLabels(controls);
@@ -2585,8 +2587,21 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private void bindSpeedButtons(View controls, Slider slider, int minusId, int plusId) {
+        View minus = controls.findViewById(minusId);
+        View plus = controls.findViewById(plusId);
+        Runnable update = () -> {
+            minus.setEnabled(slider.getValue() > slider.getValueFrom());
+            plus.setEnabled(slider.getValue() < slider.getValueTo());
+        };
+        minus.setOnClickListener(v -> slider.setValue(Math.max(slider.getValueFrom(), slider.getValue() - 1)));
+        plus.setOnClickListener(v -> slider.setValue(Math.min(slider.getValueTo(), slider.getValue() + 1)));
+        slider.addOnChangeListener((view, value, fromUser) -> update.run());
+        update.run();
+    }
+
     private String speedLabel(float value) {
-        return new java.text.DecimalFormat("0.##").format(value / 100f) + "×";
+        return new java.text.DecimalFormat("0.00").format(value / 100f) + "×";
     }
 
     private void updateSpeedLabels(View controls) {

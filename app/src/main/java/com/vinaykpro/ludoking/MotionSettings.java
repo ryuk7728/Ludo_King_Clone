@@ -13,7 +13,7 @@ final class MotionSettings {
     }
 
     private static int speed(int percent) {
-        return Math.round(Math.min(200, Math.max(50, percent)) / 25f) * 25;
+        return Math.min(200, Math.max(50, percent));
     }
 
     int tokenMillis(int normalMillis) {

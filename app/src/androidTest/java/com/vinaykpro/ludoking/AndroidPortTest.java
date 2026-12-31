@@ -375,23 +375,25 @@ public class AndroidPortTest {
             waitFor(scenario, activity -> activity.d.canRoll());
             scenario.onActivity(activity -> {
                 openBoardLayout(activity);
-                activity.boardLayoutDialog.<Slider>findViewById(R.id.token_speed).setValue(200);
-                activity.boardLayoutDialog.<Slider>findViewById(R.id.ring_speed).setValue(50);
+                activity.boardLayoutDialog.<Slider>findViewById(R.id.token_speed).setValue(62);
+                activity.boardLayoutDialog.findViewById(R.id.token_plus).performClick();
+                activity.boardLayoutDialog.<Slider>findViewById(R.id.ring_speed).setValue(75);
+                activity.boardLayoutDialog.findViewById(R.id.ring_minus).performClick();
                 activity.boardLayoutDialog.findViewById(R.id.token_slide).performClick();
                 activity.boardLayoutDialog.dismiss();
             });
             scenario.recreate();
             scenario.onActivity(activity -> {
                 assertTrue(activity.motion.slide);
-                assertEquals(100, activity.motion.tokenMillis(200));
-                assertEquals(1800, activity.motion.ringMillis());
+                assertEquals(317, activity.motion.tokenMillis(200));
+                assertEquals(1216, activity.motion.ringMillis());
             });
             rollAndPickBluePiece(scenario, 6);
             waitFor(scenario, activity -> activity.d.canRoll());
             scenario.onActivity(activity -> {
                 openBoardLayout(activity);
-                assertEquals(200f, activity.boardLayoutDialog.<Slider>findViewById(R.id.token_speed).getValue(), 0f);
-                assertEquals(50f, activity.boardLayoutDialog.<Slider>findViewById(R.id.ring_speed).getValue(), 0f);
+                assertEquals(63f, activity.boardLayoutDialog.<Slider>findViewById(R.id.token_speed).getValue(), 0f);
+                assertEquals(74f, activity.boardLayoutDialog.<Slider>findViewById(R.id.ring_speed).getValue(), 0f);
                 activity.boardLayoutDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
                         .performClick();
                 assertEquals(200, activity.motion.tokenMillis(200));

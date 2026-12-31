@@ -15,4 +15,8 @@
     <string name="board_padding_value">%1$d dp</string>
     <string name="board_layout_reset">Reset to default</string>
     <string name="board_layout_done">Done</string>
+    <string name="token_minus">Decrease token speed</string>
+    <string name="token_plus">Increase token speed</string>
+    <string name="ring_minus">Decrease dashed ring speed</string>
+    <string name="ring_plus">Increase dashed ring speed</string>
 </resources>

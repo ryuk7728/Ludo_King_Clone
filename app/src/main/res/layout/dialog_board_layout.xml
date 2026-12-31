@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
     <LinearLayout
@@ -68,14 +69,40 @@
             android:labelFor="@+id/token_speed"
             android:textAppearance="?attr/textAppearanceSubtitle2" />
 
-        <com.google.android.material.slider.Slider
-            android:id="@id/token_speed"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:stepSize="25"
-            android:value="100"
-            android:valueFrom="50"
-            android:valueTo="200" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/token_minus"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/token_minus"
+                android:padding="0dp"
+                android:text="−"
+                android:textSize="22sp" />
+            <com.google.android.material.slider.Slider
+                android:id="@id/token_speed"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:stepSize="1"
+                android:value="100"
+                android:valueFrom="50"
+                android:valueTo="200"
+                app:tickVisible="false" />
+            <Button
+                android:id="@+id/token_plus"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/token_plus"
+                android:padding="0dp"
+                android:text="+"
+                android:textSize="22sp" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/ring_speed_label"
@@ -84,13 +111,39 @@
             android:labelFor="@+id/ring_speed"
             android:textAppearance="?attr/textAppearanceSubtitle2" />
 
-        <com.google.android.material.slider.Slider
-            android:id="@id/ring_speed"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:stepSize="25"
-            android:value="100"
-            android:valueFrom="50"
-            android:valueTo="200" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/ring_minus"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/ring_minus"
+                android:padding="0dp"
+                android:text="−"
+                android:textSize="22sp" />
+            <com.google.android.material.slider.Slider
+                android:id="@id/ring_speed"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:stepSize="1"
+                android:value="100"
+                android:valueFrom="50"
+                android:valueTo="200"
+                app:tickVisible="false" />
+            <Button
+                android:id="@+id/ring_plus"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/ring_plus"
+                android:padding="0dp"
+                android:text="+"
+                android:textSize="22sp" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>
