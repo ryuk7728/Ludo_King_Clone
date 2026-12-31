@@ -10,12 +10,18 @@ permissions:
 
 jobs:
   simulator:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [tests, recording]
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Run game and storage tests
-        if: "!startsWith(github.ref, 'refs/tags/ios-gameplay-')"
+        if: "matrix.mode == 'tests'"
         run: swift test --package-path ios/Packages/LudoCore
       - name: Find base iPhone 17
         id: device
@@ -39,7 +45,7 @@ jobs:
           print(f"udid={max(matches)[1]}")
           PY
       - name: Run iPhone 17 UI tests
-        if: "!startsWith(github.ref, 'refs/tags/ios-gameplay-')"
+        if: "matrix.mode == 'tests'"
         env:
           DEVICE_UDID: ${{ steps.device.outputs.udid }}
         run: |
@@ -50,22 +56,22 @@ jobs:
             -skip-testing:LudoAppUITests/LudoAppUITests/testGameplayVideo \
             ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO
       - name: Export iPhone 17 reference screens
-        if: always() && !startsWith(github.ref, 'refs/tags/ios-gameplay-') && steps.device.outcome == 'success'
+        if: always() && matrix.mode == 'tests' && steps.device.outcome == 'success'
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/iPhone17.xcresult" --output-path "$RUNNER_TEMP/screens"
       - uses: actions/upload-artifact@v4
-        if: always() && !startsWith(github.ref, 'refs/tags/ios-gameplay-')
+        if: always() && matrix.mode == 'tests'
         with:
           name: iPhone-17-screens
           path: ${{ runner.temp }}/screens
           if-no-files-found: ignore
       - name: Record the gameplay demonstration
         id: record
-        if: startsWith(github.ref, 'refs/tags/ios-gameplay-')
+        if: matrix.mode == 'recording'
         env:
           DEVICE_UDID: ${{ steps.device.outputs.udid }}
         run: python3 ios/Tools/RecordGameplay.py "$DEVICE_UDID" "$RUNNER_TEMP"
       - name: Retain the source recording for checking the edit
-        if: always() && startsWith(github.ref, 'refs/tags/ios-gameplay-')
+        if: always() && matrix.mode == 'recording'
         uses: actions/upload-artifact@v4
         with:
           name: iPhone-17-gameplay-source
@@ -77,13 +83,13 @@ jobs:
             ${{ runner.temp }}/gameplay-start.txt
             ${{ runner.temp }}/gameplay-cues.txt
       - name: Edit the gameplay highlights
-        if: startsWith(github.ref, 'refs/tags/ios-gameplay-')
+        if: matrix.mode == 'recording'
         run: |
           swift ios/Tools/MakeGameplayClip.swift "$(cat "$RUNNER_TEMP/gameplay-start.txt")" \
             "$RUNNER_TEMP/ludo-ui-tests.log" "$RUNNER_TEMP/raw-gameplay.mov" \
             "$RUNNER_TEMP/iPhone-17-Gameplay.mp4"
       - name: Publish the verified gameplay clip
-        if: startsWith(github.ref, 'refs/tags/ios-gameplay-')
+        if: matrix.mode == 'recording'
         uses: actions/upload-artifact@v4
         with:
           name: iPhone-17-gameplay
@@ -96,57 +102,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: iPhone-17-test-results
+          name: iPhone-17-test-results-${{ matrix.mode }}
           path: ${{ runner.temp }}/iPhone17.xcresult
           if-no-files-found: ignore
-
-  testflight:
-    if: startsWith(github.ref, 'refs/tags/ios-testflight-')
-    needs: simulator
-    runs-on: macos-26-intel
-    timeout-minutes: 30
-    environment: testflight
-    steps:
-      - uses: actions/checkout@v4
-      - name: Sign, archive and upload to App Store Connect
-        env:
-          TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-          BUNDLE_ID: ${{ vars.APPLE_BUNDLE_ID }}
-          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
-        run: |
-          set -euo pipefail
-          : "${TEAM_ID:?Set APPLE_TEAM_ID in the testflight environment}"
-          : "${BUNDLE_ID:?Set APPLE_BUNDLE_ID in the testflight environment}"
-          : "${KEY_ID:?Set APP_STORE_CONNECT_KEY_ID in the testflight environment}"
-          : "${ISSUER_ID:?Set APP_STORE_CONNECT_ISSUER_ID in the testflight environment}"
-          : "${KEY_BASE64:?Set APP_STORE_CONNECT_KEY_BASE64 in the testflight environment}"
-          umask 077
-          signing=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXX")
-          trap 'rm -f "$signing/AuthKey.p8" "$signing/ExportOptions.plist"' EXIT
-          printf '%s' "$KEY_BASE64" | base64 -D > "$signing/AuthKey.p8"
-          auth=(-allowProvisioningUpdates -authenticationKeyPath "$signing/AuthKey.p8"
-                -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
-          xcodebuild archive -project ios/LudoApp.xcodeproj -scheme LudoApp \
-            -destination 'generic/platform=iOS' -configuration Release \
-            -archivePath "$RUNNER_TEMP/TableLudo.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM_ID" LUDO_BUNDLE_ID="$BUNDLE_ID" \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${auth[@]}"
-          python3 - "$signing/ExportOptions.plist" <<'PY'
-          import os
-          import plistlib
-          import sys
-
-          with open(sys.argv[1], "wb") as options:
-              plistlib.dump({
-                  "method": "app-store-connect",
-                  "destination": "upload",
-                  "teamID": os.environ["TEAM_ID"],
-                  "signingStyle": "automatic",
-                  "manageAppVersionAndBuildNumber": False,
-              }, options)
-          PY
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/TableLudo.xcarchive" \
-            -exportPath "$RUNNER_TEMP/TestFlightExport" \
-            -exportOptionsPlist "$signing/ExportOptions.plist" "${auth[@]}"
