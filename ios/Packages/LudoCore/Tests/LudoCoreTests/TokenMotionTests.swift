@@ -40,11 +40,13 @@ struct TokenMotionTests {
         #expect(step.pose(elapsed: 0.8) == still)
     }
 
-    @Test(arguments: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
-    func speedControlsAreIndependent(speed: Double) {
+    @Test(arguments: 50...200)
+    func speedControlsAreIndependent(percent: Int) {
+        let speed = Double(percent) / 100
         let a = PinPose(point: BoardPoint(1, 1), turns: 0)
         let b = PinPose(point: BoardPoint(1, 2), turns: 0)
         let settings = MotionPreferences(tokenSpeed: speed, slide: true)
+        #expect(settings.tokenSpeed == speed)
         let step = TokenStep(start: a, end: b, entering: false, preferences: settings)
         #expect(step.duration == 0.2 / speed)
         #expect(step.pose(elapsed: step.duration / 2).size == a.size)
