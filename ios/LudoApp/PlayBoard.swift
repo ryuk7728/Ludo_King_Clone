@@ -32,7 +32,7 @@ struct PlayBoard: View {
                 }
                 .frame(width: side, height: side)
                 .zIndex(movement != nil ? 2 : selectable ? 1 : 0)
-                .animation(token.position == .yard && !reduceMotion ? .easeInOut(duration: 0.26 / preferences.tokenSpeed) : nil,
+                .animation(token.position == .yard && !reduceMotion ? .easeInOut(duration: preferences.yardDuration) : nil,
                            value: token.position)
             }
             ForEach(game.playingSeats, id: \.self) { seat in
@@ -78,7 +78,7 @@ struct PlayBoard: View {
                 }
                 .background {
                     if selectable {
-                        SelectionRing(period: preferences.ringPeriod)
+                        SelectionRing(preferences: preferences)
                             .frame(width: distance * 1.36, height: distance * 1.36)
                             .offset(y: game.setup.stylish ? 0 : pinHeight * 0.4)
                     }
@@ -121,14 +121,15 @@ struct BoardArtwork: View {
 }
 
 private struct SelectionRing: View {
-    let period: Double
+    let preferences: MotionPreferences
+    @State private var start = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { tick in
-            let phase = tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+            let elapsed = tick.date.timeIntervalSince(start)
             Image("outercircle").resizable().scaledToFit()
-                .rotationEffect(.degrees(reduceMotion ? 0 : 360 * phase))
+                .rotationEffect(.degrees(reduceMotion ? 0 : preferences.selectionAngle(elapsed: elapsed)))
         }.allowsHitTesting(false)
     }
 }

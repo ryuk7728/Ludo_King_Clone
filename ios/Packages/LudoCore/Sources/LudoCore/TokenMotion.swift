@@ -38,7 +38,7 @@ public struct TokenStep: Equatable, Sendable {
     public let start, end: PinPose
     public let entering: Bool
     private let preferences: MotionPreferences
-    public var duration: Double { (entering ? 0.4 : 0.2) / preferences.tokenSpeed }
+    public var duration: Double { entering ? preferences.yardDuration : preferences.stepDuration }
 
     public init(start: PinPose, end: PinPose, entering: Bool,
                 preferences: MotionPreferences = MotionPreferences()) {

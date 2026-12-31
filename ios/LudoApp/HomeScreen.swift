@@ -357,6 +357,7 @@ private struct GameSetupScreen: View {
 }
 
 struct ResultsScreen: View {
+    @State private var bannerShown = false
     let game: Game
     let session: GameSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -371,6 +372,14 @@ struct ResultsScreen: View {
             }
             VStack(spacing: 14) {
                 Image("congratsscrolliconwinnerlist").resizable().scaledToFit()
+                    .scaleEffect(bannerShown || reduceMotion ? 1 : 0.88)
+                    .offset(y: bannerShown || reduceMotion ? 0 : -18)
+                    .opacity(bannerShown || reduceMotion ? 1 : 0)
+                    .onAppear {
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.42)) {
+                            bannerShown = true
+                        }
+                    }
                     .accessibilityLabel("Congratulations").accessibilityIdentifier("match-results")
                 ForEach(Array(game.standings.enumerated()), id: \.element) { index, seat in
                     let teamWin = seat.rawValue % 2 == game.turn.rawValue % 2

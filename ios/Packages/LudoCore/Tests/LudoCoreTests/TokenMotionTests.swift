@@ -56,6 +56,11 @@ struct TokenMotionTests {
         let ring = MotionPreferences(ringSpeed: speed)
         #expect(ring.ringPeriod == 0.9 / speed)
         #expect(ring.tokenSpeed == 1)
+        #expect(ring.selectionAngle(elapsed: -0.01) == 0)
+        #expect(ring.selectionAngle(elapsed: ring.ringPeriod / 4) == -90)
+        #expect(ring.selectionAngle(elapsed: ring.ringPeriod / 2) == -180)
+        #expect(ring.selectionAngle(elapsed: ring.ringPeriod) == 0)
+        #expect(abs(ring.selectionAngle(elapsed: 1.25 * ring.ringPeriod) + 90) < 0.00001)
         #expect(TokenStep(start: a, end: b, entering: false, preferences: ring).pose(elapsed: 0.1).size > a.size)
     }
 
