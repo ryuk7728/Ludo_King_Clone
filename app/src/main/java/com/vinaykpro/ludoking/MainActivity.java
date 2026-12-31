@@ -64,6 +64,10 @@ public class MainActivity extends AppCompatActivity {
     private RelativeLayout boardFrame;
     private int boardSidePaddingDp;
     private int boardVerticalPosition;
+    private static final String TOKEN_SPEED = "motion.token";
+    private static final String RING_SPEED = "motion.ring";
+    private static final String SLIDE = "motion.slide";
+    MotionSettings motion = new MotionSettings(100, 100, false);
     AlertDialog boardLayoutDialog;
     ImageView ludoBoard,redHomeBlink,red1activecircle,red2activecircle,red3activecircle,red4activecircle;
     View step1,step2,step3,step4,step5,step6;
@@ -273,7 +277,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             });*/
             rotateAnimator = ObjectAnimator.ofFloat(readyToPick,"rotation",360,0);
-            rotateAnimator.setDuration(900);
+            rotateAnimator.setDuration(motion.ringMillis());
             rotateAnimator.setRepeatCount(ObjectAnimator.INFINITE);
             rotateAnimator.setRepeatMode(ObjectAnimator.RESTART);
             rotateAnimator.setInterpolator(new LinearInterpolator());
@@ -305,8 +309,9 @@ public class MainActivity extends AppCompatActivity {
 
         void makeAlive() {
             putOnBoard();
+            int duration = motion.tokenMillis(400);
             piece.animate().translationX(x[startPosition] + pushXForPieces)
-                    .translationY(y[startPosition] - pushYForPieces).setDuration(400).start();
+                    .translationY(y[startPosition] - pushYForPieces).setDuration(duration).start();
             scheduleTurn(() -> {
                 checkAdjustments(currBlock);
                 isDiceMovableExtraChance = true;
@@ -315,7 +320,7 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     hintArrow.setVisibility(View.VISIBLE);
                 }
-            }, 400);
+            }, duration);
         }
 
         void die() {
@@ -329,7 +334,7 @@ public class MainActivity extends AppCompatActivity {
             checkAdjustments(capturedAt);
             playEffect(R.raw.death);
             piece.animate().translationX(defX).translationY(defY)
-                    .scaleX(1).scaleY(1).setDuration(400).start();
+                    .scaleX(1).scaleY(1).setDuration(motion.tokenMillis(400)).start();
         }
 
         void updateElevation() {
@@ -345,6 +350,7 @@ public class MainActivity extends AppCompatActivity {
         void activeState()
         {
             isClickable = true;
+            rotateAnimator.setDuration(motion.ringMillis());
             rotateAnimator.start();
             readyToPick.setVisibility(View.VISIBLE);
             if(piece.getScaleX()<1.0f) {
@@ -392,38 +398,26 @@ public class MainActivity extends AppCompatActivity {
 
             if(currBlock==endPosition) { winnerBlocks = getWinnerBlocks(endPosition); isReadyToEnterWinnerZone = true; }
 
-            piece.animate().translationX(x[currBlock] + pushXForPieces).translationY(y[currBlock] - pushYForPieces).setDuration(220).start();
-            /*if(!isReadyToEnterWinnerZone)
-            {
-                piece.animate().translationX(x[currBlock] + pushXForPieces).translationY(y[currBlock] - pushYForPieces).setDuration(300).start();
+            int interval = motion.tokenMillis(200);
+            piece.animate().translationX(x[currBlock] + pushXForPieces)
+                    .translationY(y[currBlock] - pushYForPieces)
+                    .setDuration(motion.tokenMillis(220)).start();
+            if (!motion.slide && !settlingTurn) {
+                ObjectAnimator hop = ObjectAnimator.ofPropertyValuesHolder(piece,
+                        PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.4f, 1f),
+                        PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.4f, 1f));
+                hop.setDuration(motion.tokenMillis(190));
+                hop.start();
             } else {
-                piece.animate().translationX(x[winnerBlocks[currWinnerBlock]] + pushXForPieces).translationY(y[winnerBlocks[currWinnerBlock]] - pushYForPieces).setDuration(300).start();
-            }*/
-
-            PropertyValuesHolder scaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.4f);
-            PropertyValuesHolder scaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.4f);
-            ObjectAnimator popUpAnimator = ObjectAnimator.ofPropertyValuesHolder(piece, scaleX, scaleY);
-            popUpAnimator.setDuration(100);
-            scaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.4f, 1.0f);
-            scaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.4f, 1.0f);
-            ObjectAnimator popDownAnimator = ObjectAnimator.ofPropertyValuesHolder(piece, scaleX, scaleY);
-            popDownAnimator.setDuration(90);
-
-            /*ObjectAnimator alphaAnimator = ObjectAnimator.ofFloat(view, View.ALPHA, 1.0f, 0.0f);
-            alphaAnimator.setDuration(duration);*/
-
-            AnimatorSet animatorSet = new AnimatorSet();
-            animatorSet.playSequentially(popUpAnimator,popDownAnimator);
-            animatorSet.start();
-
-
-
+                piece.setScaleX(1f);
+                piece.setScaleY(1f);
+            }
 
             scheduleTurn(() -> {
                 if (n > 1) {
                     int step = currBlock;
                     if (!settlingTurn) {
-                        globalHandler.postDelayed(() -> showStep(n, colour, x[step], y[step]), 100);
+                        globalHandler.postDelayed(() -> showStep(n, colour, x[step], y[step]), interval / 2);
                     }
                     numberOfSteps++;
                     move(n - 1);
@@ -479,7 +473,7 @@ public class MainActivity extends AppCompatActivity {
                         switchPlayers();
                     }
                 }
-            }, 200); //325
+            }, interval);
         }
 
 
@@ -2333,6 +2327,9 @@ public class MainActivity extends AppCompatActivity {
     void initViews()
     {
         sharedPreferences = getSharedPreferences("LudoModUser",MODE_PRIVATE);
+        motion = new MotionSettings(sharedPreferences.getInt(TOKEN_SPEED, MotionSettings.DEFAULT),
+                sharedPreferences.getInt(RING_SPEED, MotionSettings.DEFAULT),
+                sharedPreferences.getBoolean(SLIDE, false));
         boardSidePaddingDp = BoardLayout.sidePadding(
                 sharedPreferences.getInt(BOARD_PADDING_PREF, BoardLayout.DEFAULT_PADDING_DP));
         boardVerticalPosition = BoardLayout.verticalPosition(
@@ -2528,6 +2525,21 @@ public class MainActivity extends AppCompatActivity {
         View controls = getLayoutInflater().inflate(R.layout.dialog_board_layout, null);
         Slider position = controls.findViewById(R.id.board_vertical_position);
         Slider padding = controls.findViewById(R.id.board_side_padding);
+        Slider token = controls.findViewById(R.id.token_speed);
+        Slider ring = controls.findViewById(R.id.ring_speed);
+        android.widget.RadioGroup style = controls.findViewById(R.id.token_style);
+        style.check(motion.slide ? R.id.token_slide : R.id.token_hop);
+        token.setValue(motion.tokenPercent);
+        ring.setValue(motion.ringPercent);
+        token.setLabelFormatter(this::speedLabel);
+        ring.setLabelFormatter(this::speedLabel);
+        updateSpeedLabels(controls);
+        token.addOnChangeListener((slider, value, fromUser) ->
+                saveMotion(controls, Math.round(value), motion.ringPercent, motion.slide));
+        ring.addOnChangeListener((slider, value, fromUser) ->
+                saveMotion(controls, motion.tokenPercent, Math.round(value), motion.slide));
+        style.setOnCheckedChangeListener((group, checked) ->
+                saveMotion(controls, motion.tokenPercent, motion.ringPercent, checked == R.id.token_slide));
         position.setValue(boardVerticalPosition);
         padding.setValue(boardSidePaddingDp);
         position.setLabelFormatter(value -> {
@@ -2567,7 +2579,38 @@ public class MainActivity extends AppCompatActivity {
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
             position.setValue(BoardLayout.CENTER);
             padding.setValue(BoardLayout.DEFAULT_PADDING_DP);
+            token.setValue(MotionSettings.DEFAULT);
+            ring.setValue(MotionSettings.DEFAULT);
+            style.check(R.id.token_hop);
         });
+    }
+
+    private String speedLabel(float value) {
+        return new java.text.DecimalFormat("0.##").format(value / 100f) + "×";
+    }
+
+    private void updateSpeedLabels(View controls) {
+        ((TextView) controls.findViewById(R.id.token_speed_label))
+                .setText(getString(R.string.token_speed, speedLabel(motion.tokenPercent)));
+        ((TextView) controls.findViewById(R.id.ring_speed_label))
+                .setText(getString(R.string.ring_speed, speedLabel(motion.ringPercent)));
+    }
+
+    private void saveMotion(View controls, int token, int ring, boolean slide) {
+        int previousRing = motion.ringPercent;
+        motion = new MotionSettings(token, ring, slide);
+        sharedPreferences.edit().putInt(TOKEN_SPEED, motion.tokenPercent)
+                .putInt(RING_SPEED, motion.ringPercent).putBoolean(SLIDE, slide).apply();
+        updateSpeedLabels(controls);
+        if (previousRing != motion.ringPercent) {
+            for (List<Piece> pieces : Arrays.asList(rp, gp, bp, yp)) {
+                for (Piece piece : pieces) {
+                    if (piece.isClickable) {
+                        piece.rotateAnimator.setDuration(motion.ringMillis());
+                    }
+                }
+            }
+        }
     }
 
     private void saveBoardLayout(int position, int sidePaddingDp) {

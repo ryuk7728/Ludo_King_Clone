@@ -2,7 +2,11 @@
     <string name="app_name">Ludo King Clone by Vinaykpro</string>
     <string name="profilenote">*Your country name &amp; Flag will be shown to other players when you play online multiplayer</string>
     <string name="match_menu">Match menu</string>
-    <string name="board_layout_title">Board layout</string>
+    <string name="board_layout_title">Board &amp; motion</string>
+    <string name="token_hop">Hop</string>
+    <string name="token_slide">Slide</string>
+    <string name="token_speed">Token speed  ·  %1$s</string>
+    <string name="ring_speed">Dashed ring speed  ·  %1$s</string>
     <string name="board_vertical_position_label">Vertical position</string>
     <string name="board_side_padding_label">Side padding</string>
     <string name="board_position_centered">Centered</string>

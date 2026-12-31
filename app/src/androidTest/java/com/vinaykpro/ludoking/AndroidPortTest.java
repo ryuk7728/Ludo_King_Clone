@@ -58,6 +58,7 @@ public class AndroidPortTest {
         Context app = ApplicationProvider.getApplicationContext();
         assertTrue(app.getSharedPreferences("LudoModUser", Context.MODE_PRIVATE).edit()
                 .putBoolean("logged", true).putString("username", "Test Guest")
+                .remove("motion.token").remove("motion.ring").remove("motion.slide")
                 .remove(MainActivity.BOARD_PADDING_PREF).remove(MainActivity.BOARD_POSITION_PREF)
                 .putBoolean("sound", false).putBoolean("music", false).commit());
     }
@@ -364,6 +365,38 @@ public class AndroidPortTest {
                 assertEquals(BoardLayout.CENTER, activity.sharedPreferences.getInt(MainActivity.BOARD_POSITION_PREF, -1));
                 assertEquals(BoardLayout.DEFAULT_PADDING_DP,
                         activity.sharedPreferences.getInt(MainActivity.BOARD_PADDING_PREF, -1));
+            });
+        }
+    }
+
+    @Test
+    public void motionSettingsPersistAndReset() {
+        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 2)) {
+            waitFor(scenario, activity -> activity.d.canRoll());
+            scenario.onActivity(activity -> {
+                openBoardLayout(activity);
+                activity.boardLayoutDialog.<Slider>findViewById(R.id.token_speed).setValue(200);
+                activity.boardLayoutDialog.<Slider>findViewById(R.id.ring_speed).setValue(50);
+                activity.boardLayoutDialog.findViewById(R.id.token_slide).performClick();
+                activity.boardLayoutDialog.dismiss();
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertTrue(activity.motion.slide);
+                assertEquals(100, activity.motion.tokenMillis(200));
+                assertEquals(1800, activity.motion.ringMillis());
+            });
+            rollAndPickBluePiece(scenario, 6);
+            waitFor(scenario, activity -> activity.d.canRoll());
+            scenario.onActivity(activity -> {
+                openBoardLayout(activity);
+                assertEquals(200f, activity.boardLayoutDialog.<Slider>findViewById(R.id.token_speed).getValue(), 0f);
+                assertEquals(50f, activity.boardLayoutDialog.<Slider>findViewById(R.id.ring_speed).getValue(), 0f);
+                activity.boardLayoutDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
+                        .performClick();
+                assertEquals(200, activity.motion.tokenMillis(200));
+                assertEquals(900, activity.motion.ringMillis());
+                assertFalse(activity.motion.slide);
             });
         }
     }
