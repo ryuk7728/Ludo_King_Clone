@@ -37,9 +37,12 @@ public struct PinPose: Equatable, Sendable {
 public struct TokenStep: Equatable, Sendable {
     public let start, end: PinPose
     public let entering: Bool
-    public var duration: Double { entering ? 0.4 : 0.2 }
+    private let preferences: MotionPreferences
+    public var duration: Double { (entering ? 0.4 : 0.2) / preferences.tokenSpeed }
 
-    public init(start: PinPose, end: PinPose, entering: Bool) {
+    public init(start: PinPose, end: PinPose, entering: Bool,
+                preferences: MotionPreferences = MotionPreferences()) {
+        self.preferences = preferences
         self.start = start
         self.end = end
         self.entering = entering
@@ -50,6 +53,6 @@ public struct TokenStep: Equatable, Sendable {
         guard elapsed < duration else { return end }
         let angle = Double.pi * elapsed / duration
         return start.toward(end, fraction: (1 - cos(angle)) / 2,
-                            scale: entering ? 1 : 1 + 0.4 * sin(angle))
+                            scale: entering || preferences.slide ? 1 : 1 + 0.4 * sin(angle))
     }
 }
