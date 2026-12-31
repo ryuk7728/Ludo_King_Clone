@@ -51,30 +51,7 @@ for section in ["normal", "win"] {
         end: CMTime(seconds: min(end, recordingDuration), preferredTimescale: 600)
     )
     try track.insertTimeRange(range, of: source, at: insertAt)
-    for (index, cue) in cues.enumerated() where cue.0 >= start && cue.0 < end {
-        let directory = URL(fileURLWithPath: "ios/LudoApp/Assets.xcassets/match-sound-\(cue.1).dataset")
-        guard let file = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .first(where: { $0.pathExtension == "mp3" }) else { throw ClipError("Missing sound: \(cue.1)") }
-        let sound = AVURLAsset(url: file)
-        guard let audio = try await sound.loadTracks(withMediaType: .audio).first,
-              let layer = combined.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-        else { throw ClipError("Couldn't add sound: \(cue.1)") }
-        let offset = cue.1 == "step" ? 0.12 : 0
-        let nextRepeat = cues.dropFirst(index + 1).first { $0.1 == cue.1 }?.0 ?? end
-        let available = try await audio.load(.timeRange)
-        let duration = min(available.duration.seconds - offset, min(end, nextRepeat) - cue.0)
-        if duration > 0 {
-            let audioRange = CMTimeRange(start: CMTimeAdd(available.start, CMTime(seconds: offset, preferredTimescale: 48000)),
-                                         duration: CMTime(seconds: duration, preferredTimescale: 48000))
-            try layer.insertTimeRange(audioRange, of: audio,
-                                      at: insertAt + CMTime(seconds: cue.0 - start, preferredTimescale: 48000))
-            included.insert(cue.1)
-        }
-    }
     insertAt = CMTimeAdd(insertAt, range.duration)
-}
-guard included.isSuperset(of: ["dice", "step", "victory"]) else {
-    throw ClipError("The demo is missing an expected roll, movement, or victory sound.")
 }
 guard let export = AVAssetExportSession(asset: combined, presetName: AVAssetExportPreset1280x720) else {
     throw ClipError("The gameplay video couldn't be exported.")

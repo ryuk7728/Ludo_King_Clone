@@ -87,7 +87,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iPhone-17-gameplay
-          path: ${{ runner.temp }}/iPhone-17-Gameplay.mp4
+          path: |
+            ${{ runner.temp }}/iPhone-17-Gameplay.mp4
+            ${{ runner.temp }}/ludo-ui-tests.log
+            ${{ runner.temp }}/gameplay-cues.txt
           if-no-files-found: error
       - name: Retain simulator test results
         if: always()
