@@ -51,7 +51,7 @@ for section in ["normal", "win"] {
         end: CMTime(seconds: min(end, recordingDuration), preferredTimescale: 600)
     )
     try track.insertTimeRange(range, of: source, at: insertAt)
-    for (index, cue) in cues.enumerated() where cue.0 >= start && cue.0 < end {
+    for (index, cue) in cues.enumerated() where ["dice", "step"].contains(cue.1) && cue.0 >= start && cue.0 < end {
         let directory = URL(fileURLWithPath: "ios/LudoApp/Assets.xcassets/match-sound-\(cue.1).dataset")
         guard let file = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .first(where: { $0.pathExtension == "mp3" }) else { throw ClipError("Missing sound: \(cue.1)") }
@@ -73,10 +73,10 @@ for section in ["normal", "win"] {
     }
     insertAt = CMTimeAdd(insertAt, range.duration)
 }
-guard included.isSuperset(of: ["dice", "step", "victory"]) else {
-    throw ClipError("The demo is missing an expected roll, movement, or victory sound.")
+guard included.isSuperset(of: ["dice", "step"]) else {
+    throw ClipError("The demo is missing an expected roll or movement sound.")
 }
-guard let export = AVAssetExportSession(asset: combined, presetName: AVAssetExportPreset1280x720) else {
+guard let export = AVAssetExportSession(asset: combined, presetName: AVAssetExportPreset1920x1080) else {
     throw ClipError("The gameplay video couldn't be exported.")
 }
 export.shouldOptimizeForNetworkUse = true

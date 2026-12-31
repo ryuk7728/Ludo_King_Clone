@@ -246,6 +246,7 @@ final class LudoAppUITests: XCTestCase {
         waitForEnabled(die)
         die.tap()
         waitForEnabled(token)
+        Thread.sleep(forTimeInterval: 1.8)
         token.tap()
         waitForValue("On start square", on: token)
         waitForEnabled(die)
