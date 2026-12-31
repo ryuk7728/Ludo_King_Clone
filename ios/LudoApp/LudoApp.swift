@@ -23,7 +23,13 @@ struct LudoApp: App {
 final class GameSession {
     struct MovingToken: Equatable {
         let id: Token.ID
-        let point: BoardPoint
+        let step: TokenStep
+        let started: ContinuousClock.Instant
+
+        var pose: PinPose {
+            let elapsed = started.duration(to: .now).components
+            return step.pose(elapsed: Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18)
+        }
     }
 
     private(set) var game: Game?
@@ -239,15 +245,20 @@ final class GameSession {
                     rollFrame = nil
                 }
                 if let moved {
-                    movingToken = MovingToken(id: moved.0.id, point: Board.point(for: moved.0))
                     let entering = moved.0.position == .yard
-                    await Task.yield()
-                    for point in path {
-                        withAnimation(.easeInOut(duration: entering ? 0.4 : 0.2)) {
-                            movingToken = MovingToken(id: moved.0.id, point: point)
-                        }
+                    var start = PinPose(token: moved.0, game: previous)
+                    let turns = 3 - previous.setup.firstSeat.rawValue
+                    for (index, point) in path.enumerated() {
+                        // Land in the exact slot the committed game will draw, even on a stack.
+                        let end = index == path.count - 1
+                            ? PinPose(token: moved.1, game: next)
+                            : PinPose(point: point, turns: turns)
+                        let step = TokenStep(start: start, end: end, entering: entering)
+                        let now = ContinuousClock.now
+                        movingToken = MovingToken(id: moved.0.id, step: step, started: now)
                         if !entering { playSound(.step) }
-                        try await Task.sleep(for: .milliseconds(entering ? 400 : 200))
+                        try await Task.sleep(until: now.advanced(by: .seconds(step.duration)), clock: .continuous)
+                        start = end
                     }
                     if safeLanding { playSound(.safe) }
                 } else if event == .passed {
