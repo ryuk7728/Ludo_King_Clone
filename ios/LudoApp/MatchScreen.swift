@@ -237,18 +237,35 @@ struct LayoutSheet: View {
 
     private func speedControl(_ title: String, id: String, value: Double,
                               update: @escaping (Double) -> Void) -> some View {
-        let label = String(format: "%.3g", value) + "×"
+        let label = String(format: "%.2f", value) + "×"
         return VStack(spacing: 2) {
             HStack {
                 Text(title)
                 Spacer()
-                Text(label).monospacedDigit()
+                Text(label).monospacedDigit().accessibilityIdentifier(id + "-value")
             }
             .font(.subheadline)
-            Slider(value: Binding(get: { value }, set: update), in: MotionPreferences.speeds, step: 0.25)
-                .accessibilityLabel(title)
-                .accessibilityValue(label)
-                .accessibilityIdentifier(id)
+            HStack(spacing: 4) {
+                Button { update(value - MotionPreferences.increment) } label: {
+                    Image(systemName: "minus.circle").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Decrease " + title)
+                .accessibilityIdentifier(id + "-minus")
+                .disabled(value <= MotionPreferences.speeds.lowerBound)
+                Slider(value: Binding(get: { value }, set: update),
+                       in: MotionPreferences.speeds, step: MotionPreferences.increment)
+                    .accessibilityLabel(title)
+                    .accessibilityValue(label)
+                    .accessibilityIdentifier(id)
+                Button { update(value + MotionPreferences.increment) } label: {
+                    Image(systemName: "plus.circle").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Increase " + title)
+                .accessibilityIdentifier(id + "-plus")
+                .disabled(value >= MotionPreferences.speeds.upperBound)
+            }
+            .font(.title3)
+            .buttonStyle(.plain)
         }
     }
 }
