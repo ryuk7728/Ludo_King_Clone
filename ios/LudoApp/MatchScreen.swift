@@ -50,7 +50,9 @@ struct MatchScreen: View {
         }
         .task(id: bot && ready ? game : nil) {
             guard bot && ready else { return }
-            do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+            if game.computerMove == nil {
+                do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            }
             if let id = game.computerMove { session.move(id, reduceMotion: reduceMotion) }
             else { session.roll(reduceMotion: reduceMotion) }
         }

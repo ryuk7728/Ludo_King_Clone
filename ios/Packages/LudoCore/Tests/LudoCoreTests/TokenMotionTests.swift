@@ -11,13 +11,14 @@ struct TokenMotionTests {
             game.tokens[0].position = progress == Board.finish ? .home : .moving(progress)
             let end = PinPose(token: game.tokens[0], game: game)
             let step = TokenStep(start: start, end: end, entering: progress == 0)
-            #expect(step.duration == (progress == 0 ? 0.4 : 0.2))
+            #expect(step.duration == (progress == 0 ? 0.36 : 0.18))
             #expect(step.pose(elapsed: 0) == start)
             var last = start
-            for tick in 1...Int(step.duration * 60) {
-                let pose = step.pose(elapsed: Double(tick) / 60)
+            for tick in 1...12 {
+                let pose = step.pose(elapsed: step.duration * Double(tick) / 12)
                 #expect(abs(pose.x - end.x) <= abs(last.x - end.x))
-                #expect(abs(pose.y - end.y) <= abs(last.y - end.y))
+                #expect(pose.y >= min(start.y, end.y) - 0.10)
+                #expect(pose.y <= max(start.y, end.y))
                 if progress == 0 { #expect(pose.size == start.size) }
                 else if tick <= 6 { #expect(pose.size >= last.size) }
                 else { #expect(pose.size <= last.size) }
@@ -48,10 +49,10 @@ struct TokenMotionTests {
         let settings = MotionPreferences(tokenSpeed: speed, slide: true)
         #expect(settings.tokenSpeed == speed)
         let step = TokenStep(start: a, end: b, entering: false, preferences: settings)
-        #expect(step.duration == 0.2 / speed)
+        #expect(step.duration == 0.18 / speed)
         #expect(step.pose(elapsed: step.duration / 2).size == a.size)
         #expect(step.pose(elapsed: step.duration) == b)
-        #expect(TokenStep(start: a, end: b, entering: true, preferences: settings).duration == 0.4 / speed)
+        #expect(TokenStep(start: a, end: b, entering: true, preferences: settings).duration == 0.36 / speed)
         #expect(settings.ringPeriod == 0.9)
         let ring = MotionPreferences(ringSpeed: speed)
         #expect(ring.ringPeriod == 0.9 / speed)
@@ -62,6 +63,21 @@ struct TokenMotionTests {
         #expect(ring.selectionAngle(elapsed: ring.ringPeriod) == 0)
         #expect(abs(ring.selectionAngle(elapsed: 1.25 * ring.ringPeriod) + 90) < 0.00001)
         #expect(TokenStep(start: a, end: b, entering: false, preferences: ring).pose(elapsed: 0.1).size > a.size)
+    }
+
+    @Test func hopAndPartialRows() {
+        let a = PinPose(point: BoardPoint(2, 2), turns: 0)
+        let b = PinPose(point: BoardPoint(2, 3), turns: 0)
+        let step = TokenStep(start: a, end: b, entering: false)
+        let apex = step.pose(elapsed: step.duration / 2)
+        #expect(apex.x == 3)
+        #expect(apex.y == 2.4)
+        #expect(apex.size == a.size * 1.22)
+        for count in 1...16 {
+            let group = (0..<count).map { PinPose(point: BoardPoint(2, 2), turns: 0, index: $0, count: count) }
+            #expect(abs(group.reduce(0.0) { $0 + $1.x } / Double(count) - a.x) < 1e-10)
+            #expect(group.allSatisfy { abs($0.x - a.x) + $0.size / 2 < 0.5 && abs($0.y - a.y) + $0.size / 2 < 0.5 })
+        }
     }
 
     @Test func invalidSpeedsAreSafe() {

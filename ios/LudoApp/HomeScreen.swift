@@ -376,8 +376,12 @@ struct ResultsScreen: View {
                     .offset(y: bannerShown || reduceMotion ? 0 : -18)
                     .opacity(bannerShown || reduceMotion ? 1 : 0)
                     .onAppear {
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.42)) {
-                            bannerShown = true
+                        bannerShown = true
+                    }
+                    .animation(reduceMotion ? nil : .spring(duration: 0.42, bounce: 0.22), value: bannerShown)
+                    .overlay {
+                        if !reduceMotion {
+                            BannerGlints(bannerShown: bannerShown)
                         }
                     }
                     .accessibilityLabel("Congratulations").accessibilityIdentifier("match-results")
@@ -394,6 +398,10 @@ struct ResultsScreen: View {
                         }
                     }.font(.game(22)).padding(10).frame(height: 62)
                         .background { Image("loginbg2").resizable() }
+                        .offset(y: bannerShown || reduceMotion ? 0 : 14)
+                        .opacity(bannerShown || reduceMotion ? 1 : 0)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.26)
+                            .delay(0.16 + 0.085 * Double(index)), value: bannerShown)
                 }
                 HStack {
                     ArtworkButton("rmpmenubtn", "Home", "home", 56) { session.home() }
@@ -401,6 +409,28 @@ struct ResultsScreen: View {
                 }
             }.padding(22)
         }
+    }
+}
+
+private struct BannerGlints: View {
+    let bannerShown: Bool
+    private let positions: [CGFloat] = [0.12, 0.32, 0.7, 0.88]
+
+    var body: some View {
+        GeometryReader { proxy in
+            ForEach(0..<4, id: \.self) { i in
+                Image(systemName: "sparkle")
+                    .font(.system(size: i.isMultiple(of: 2) ? 18 : 13))
+                    .foregroundStyle(.white)
+                    .shadow(color: .yellow, radius: 4)
+                    .scaleEffect(bannerShown ? 1 : 0)
+                    .rotationEffect(.degrees(bannerShown ? 90 : 0))
+                    .position(x: proxy.size.width * positions[i],
+                              y: proxy.size.height * (i.isMultiple(of: 2) ? 0.25 : 0.75))
+                    .animation(.spring(duration: 0.36, bounce: 0.35)
+                        .delay(0.21 + 0.07 * Double(i)), value: bannerShown)
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

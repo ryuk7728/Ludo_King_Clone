@@ -14,9 +14,12 @@ public struct PinPose: Equatable, Sendable {
         let columns = Int(ceil(sqrt(Double(count))))
         let rows = (count + columns - 1) / columns
         let spacing = 0.745 / Double(columns)
+        // Center incomplete rows too, e.g. the third piece in a 2+1 stack.
+        let row = index / columns
+        let inRow = min(columns, count - row * columns)
         let rotated = (0..<turns).reduce(point) { p, _ in BoardPoint(p.column, 14 - p.row) }
-        self.init(x: rotated.column + 0.5 + (Double(index % columns) - Double(columns - 1) / 2) * spacing,
-                  y: rotated.row + 0.5 + (Double(index / columns) - Double(rows - 1) / 2) * spacing,
+        self.init(x: rotated.column + 0.5 + (Double(index % columns) - Double(inRow - 1) / 2) * spacing,
+                  y: rotated.row + 0.5 + (Double(row) - Double(rows - 1) / 2) * spacing,
                   size: spacing)
     }
 
@@ -28,8 +31,8 @@ public struct PinPose: Equatable, Sendable {
                   index: group.firstIndex(of: token) ?? 0, count: max(1, group.count))
     }
 
-    fileprivate func toward(_ end: Self, fraction: Double, scale: Double) -> Self {
-        Self(x: x + (end.x - x) * fraction, y: y + (end.y - y) * fraction,
+    fileprivate func toward(_ end: Self, fraction: Double, lift: Double, scale: Double) -> Self {
+        Self(x: x + (end.x - x) * fraction, y: y + (end.y - y) * fraction - lift,
              size: (size + (end.size - size) * fraction) * scale)
     }
 }
@@ -52,7 +55,9 @@ public struct TokenStep: Equatable, Sendable {
         guard elapsed > 0 else { return start }
         guard elapsed < duration else { return end }
         let angle = Double.pi * elapsed / duration
+        // Zero vertical velocity at both contacts. Yard exits and slides stay grounded.
+        let hop = entering || preferences.slide ? 0 : sin(angle) * sin(angle)
         return start.toward(end, fraction: (1 - cos(angle)) / 2,
-                            scale: entering || preferences.slide ? 1 : 1 + 0.4 * sin(angle))
+                            lift: 0.10 * hop, scale: 1 + 0.22 * hop)
     }
 }

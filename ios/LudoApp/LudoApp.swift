@@ -265,16 +265,18 @@ final class GameSession {
                     let entering = moved.0.position == .yard
                     var start = PinPose(token: moved.0, game: previous)
                     let turns = 3 - previous.setup.firstSeat.rawValue
+                    // Anchor the whole roll to one clock, so late frames do not stretch each step.
+                    var deadline = ContinuousClock.now
                     for (index, point) in path.enumerated() {
                         // Land in the exact slot the committed game will draw, even on a stack.
                         let end = index == path.count - 1
                             ? PinPose(token: moved.1, game: next)
                             : PinPose(point: point, turns: turns)
                         let step = TokenStep(start: start, end: end, entering: entering, preferences: settings)
-                        let now = ContinuousClock.now
-                        movingToken = MovingToken(id: moved.0.id, step: step, started: now)
+                        movingToken = MovingToken(id: moved.0.id, step: step, started: deadline)
+                        deadline = deadline.advanced(by: .seconds(step.duration))
                         if !entering { playSound(.step) }
-                        try await Task.sleep(until: now.advanced(by: .seconds(step.duration)), clock: .continuous)
+                        try await Task.sleep(until: deadline, clock: .continuous)
                         start = end
                     }
                     if safeLanding { playSound(.safe) }

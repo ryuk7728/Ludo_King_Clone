@@ -10,16 +10,24 @@ struct PlayBoard: View {
     let onMove: (Token.ID) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var ringEpoch = Date()
+    @State private var ringOffset = 0.0
+
     var body: some View {
         let cell = side / Double(Board.gridSize)
         let legal = Set(game.legalMoves.map(\.id))
         let tokens = game.tokens.filter { game.playingSeats.contains($0.seat) }
-        let groups = Dictionary(grouping: tokens, by: Board.point(for:))
+        // Once a piece leaves a stack, its former neighbors can occupy the vacated space.
+        let groups = Dictionary(grouping: tokens.filter { $0.id != motion?.id }, by: Board.point(for:))
         let turns = (3 - game.setup.firstSeat.rawValue)
         ZStack {
             BoardArtwork()
                 .rotationEffect(.degrees(Double(turns) * 90))
                 .accessibilityHidden(true)
+            if !reduceMotion {
+                LandingLights(motion: motion, tokens: tokens, cell: cell)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
             ForEach(tokens) { token in
                 let movement = motion?.id == token.id ? motion : nil
                 let point = Board.point(for: token)
@@ -50,6 +58,12 @@ struct PlayBoard: View {
             }
         }
         .frame(width: side, height: side)
+        .onChange(of: preferences.ringPeriod) { oldPeriod, _ in
+            let now = Date()
+            ringOffset = (ringOffset - 360 * now.timeIntervalSince(ringEpoch) / oldPeriod)
+                .truncatingRemainder(dividingBy: 360)
+            ringEpoch = now
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Ludo board")
         .accessibilityIdentifier("ludo-board")
@@ -58,6 +72,8 @@ struct PlayBoard: View {
     private func pin(_ token: Token, pose: PinPose, cell: Double, selectable: Bool) -> some View {
         let distance = pose.size * cell
         let pinHeight = distance * 2
+        // In the 41-unit pin layout, the center of the base is 16 units below the image center.
+        let baseOffset = game.setup.stylish ? 0 : pinHeight * 16 / 41
         return Button {
             onMove(token.id)
         } label: {
@@ -73,20 +89,20 @@ struct PlayBoard: View {
                                            startRadius: 0, endRadius: distance * 0.64)
                         )
                         .frame(width: distance * 1.28)
-                        .offset(y: pinHeight * 0.4)
+                        .offset(y: baseOffset)
                     }
                 }
                 .background {
                     if selectable {
-                        SelectionRing(preferences: preferences)
+                        SelectionRing(preferences: preferences, epoch: ringEpoch, offset: ringOffset)
                             .frame(width: distance * 1.36, height: distance * 1.36)
-                            .offset(y: game.setup.stylish ? 0 : pinHeight * 0.4)
+                            .offset(y: baseOffset)
                     }
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(BoardArtworkButtonStyle())
-        .position(x: pose.x * cell, y: pose.y * cell - (game.setup.stylish ? 0 : pinHeight * 0.4))
+        .position(x: pose.x * cell, y: pose.y * cell - baseOffset)
         .disabled(!selectable)
         .accessibilityLabel("\(game.setup.name(for: token.seat)), token \(token.slot + 1)")
         .accessibilityValue(positionLabel(token))
@@ -122,14 +138,73 @@ struct BoardArtwork: View {
 
 private struct SelectionRing: View {
     let preferences: MotionPreferences
-    @State private var start = Date()
+    let epoch: Date
+    let offset: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { tick in
-            let elapsed = tick.date.timeIntervalSince(start)
-            Image("outercircle").resizable().scaledToFit()
-                .rotationEffect(.degrees(reduceMotion ? 0 : preferences.selectionAngle(elapsed: elapsed)))
+        TimelineView(.animation(paused: reduceMotion)) { tick in
+            let elapsed = tick.date.timeIntervalSince(epoch)
+            let phase = reduceMotion ? 0 : offset + preferences.selectionAngle(elapsed: elapsed)
+            Canvas { context, size in
+                let side = min(size.width, size.height)
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                var ring = Path()
+                for index in 0..<9 {
+                    let angle = phase + Double(index * 40)
+                    var dash = Path()
+                    dash.addArc(center: center, radius: side * 0.435, startAngle: .degrees(angle),
+                                endAngle: .degrees(angle + 17), clockwise: false)
+                    ring.addPath(dash)
+                }
+                context.stroke(ring, with: .color(.black.opacity(0.45)),
+                               style: StrokeStyle(lineWidth: side * 0.12, lineCap: .round))
+                context.stroke(ring, with: .color(.white),
+                               style: StrokeStyle(lineWidth: side * 0.075, lineCap: .round))
+            }
         }.allowsHitTesting(false)
+    }
+}
+
+private struct LandingLights: View {
+    let motion: GameSession.MovingToken?
+    let tokens: [Token]
+    let cell: Double
+
+    private struct Light: Identifiable {
+        let id: ContinuousClock.Instant
+        let point: PinPose
+        let color: Color
+        let duration: Double
+    }
+    @State private var lights: [Light] = []
+
+    var body: some View {
+        ZStack {
+            ForEach(lights) { light in
+                Circle()
+                    .fill(RadialGradient(colors: [light.color, .clear], center: .center,
+                                         startRadius: 0, endRadius: cell * 0.65))
+                    .frame(width: cell * 1.3, height: cell * 1.3)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity.combined(with: .scale(scale: 2))))
+                    .scaleEffect(0.5)
+                    .position(x: (floor(light.point.x) + 0.5) * cell, y: (floor(light.point.y) + 0.5) * cell)
+                    .task {
+                        // Remove on the next update so successive lights can fade independently.
+                        await Task.yield()
+                        withAnimation(.easeOut(duration: light.duration)) {
+                            lights.removeAll { $0.id == light.id }
+                        }
+                    }
+            }
+        }
+        .frame(width: cell * 15, height: cell * 15)
+        .onChange(of: motion) { previous, _ in
+            guard let previous, !previous.step.entering,
+                  let token = tokens.first(where: { $0.id == previous.id }) else { return }
+            let colors: [Color] = [.red, .green, .yellow, .blue]
+            lights.append(Light(id: previous.started, point: previous.step.end,
+                                color: colors[token.seat.rawValue], duration: previous.step.duration * 5 / 3))
+        }
     }
 }
