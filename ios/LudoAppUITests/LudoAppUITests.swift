@@ -91,6 +91,33 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertEqual(board.frame.midY, original.midY, accuracy: 1)
     }
 
+    func testMotionSettingsPersistAndReset() {
+        let app = launch(rolls: "6")
+        startMatch(app)
+        app.buttons["game-menu"].tap()
+        app.buttons["board-layout"].tap()
+        let speed = app.sliders["token-speed"]
+        let ring = app.sliders["ring-speed"]
+        XCTAssertTrue(speed.waitForExistence(timeout: 20))
+        app.buttons["Slide"].tap()
+        speed.adjust(toNormalizedSliderPosition: 0.99)
+        ring.adjust(toNormalizedSliderPosition: 0.01)
+        app.buttons["close-board-layout"].tap()
+        app.terminate()
+        app.launch()
+        app.buttons["resume-match"].tap()
+        app.buttons["game-menu"].tap()
+        app.buttons["board-layout"].tap()
+        XCTAssertTrue(speed.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Slide"].isSelected)
+        XCTAssertGreaterThan(speed.normalizedSliderPosition, 0.85)
+        XCTAssertLessThan(ring.normalizedSliderPosition, 0.15)
+        app.buttons["reset-board-layout"].tap()
+        XCTAssertTrue(app.buttons["Hop"].isSelected)
+        XCTAssertEqual(speed.normalizedSliderPosition, 1.0 / 3, accuracy: 0.09)
+        XCTAssertEqual(ring.normalizedSliderPosition, 1.0 / 3, accuracy: 0.09)
+    }
+
     func testResultAndReplay() {
         let app = launch(rolls: "1", nearFinish: true)
         let die = app.buttons["roll-die"]

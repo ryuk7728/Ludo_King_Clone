@@ -24,7 +24,7 @@ struct MatchScreen: View {
                 VStack(spacing: stage.gap) {
                     trays(seats[1], seats[2], stage)
                     PlayBoard(game: game, side: stage.side, motion: session.movingToken,
-                              acceptingMoves: ready && !bot) {
+                              preferences: session.motionPreferences, acceptingMoves: ready && !bot) {
                         session.move($0, reduceMotion: reduceMotion)
                     }
                     trays(seats[0], seats[3], stage)
@@ -113,14 +113,14 @@ struct MatchScreen: View {
             VStack {
                 Spacer()
                 LayoutSheet(session: session) { panel = nil }
-                    .frame(height: 252).background { Image("settingsbg").resizable() }
+                    .frame(maxHeight: 466).background { Image("settingsbg").resizable() }
             }
         } else {
             GamePanel(back: { panel = page == .menu ? nil : .menu }) {
                 switch page {
                 case .menu:
                     Text("Menu").font(.game(30)).foregroundStyle(.yellow)
-                    Button("Board layout") { panel = .layout }.accessibilityIdentifier("board-layout")
+                    Button("Board & motion") { panel = .layout }.accessibilityIdentifier("board-layout")
                     Button(session.soundEnabled ? "Mute sound" : "Enable sound") { session.toggleSound() }
                     if game.canRemovePlayer { Button("Remove players") { panel = .players } }
                     Button("Save and leave") { panel = .exit }
@@ -166,41 +166,63 @@ struct LayoutSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Board layout").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Board & motion").font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Done") { dismiss() }
                     .accessibilityIdentifier("close-board-layout")
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Vertical position").font(.subheadline)
-                Slider(value: Binding(get: { session.preferences.vertical },
-                                      set: { session.updateLayout(vertical: $0) }),
-                       in: BoardPreferences.verticalRange, step: 0.02) {
-                    Text("Vertical position")
-                } minimumValueLabel: {
-                    Image(systemName: "arrow.up")
-                } maximumValueLabel: {
-                    Image(systemName: "arrow.down")
-                }
-                .accessibilityIdentifier("vertical-position")
-            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Vertical position").font(.subheadline)
+                        Slider(value: Binding(get: { session.preferences.vertical },
+                                              set: { session.updateLayout(vertical: $0) }),
+                               in: BoardPreferences.verticalRange, step: 0.02) {
+                            Text("Vertical position")
+                        } minimumValueLabel: {
+                            Image(systemName: "arrow.up")
+                        } maximumValueLabel: {
+                            Image(systemName: "arrow.down")
+                        }
+                        .accessibilityIdentifier("vertical-position")
+                    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Side padding").font(.subheadline)
-                Slider(value: Binding(get: { session.preferences.padding },
-                                      set: { session.updateLayout(padding: $0) }),
-                       in: BoardPreferences.paddingRange, step: 1) {
-                    Text("Side padding")
-                } minimumValueLabel: {
-                    Image(systemName: "minus")
-                } maximumValueLabel: {
-                    Image(systemName: "arrow.left.and.right")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Side padding").font(.subheadline)
+                        Slider(value: Binding(get: { session.preferences.padding },
+                                              set: { session.updateLayout(padding: $0) }),
+                               in: BoardPreferences.paddingRange, step: 1) {
+                            Text("Side padding")
+                        } minimumValueLabel: {
+                            Image(systemName: "minus")
+                        } maximumValueLabel: {
+                            Image(systemName: "arrow.left.and.right")
+                        }
+                        .accessibilityIdentifier("side-padding")
+                    }
+
+                    Divider()
+                    Picker("Token movement", selection: Binding(
+                        get: { session.motionPreferences.slide },
+                        set: { session.updateMotion(slide: $0) }
+                    )) {
+                        Text("Hop").tag(false)
+                        Text("Slide").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    speedControl("Token speed", id: "token-speed", value: session.motionPreferences.tokenSpeed) {
+                        session.updateMotion(tokenSpeed: $0)
+                    }
+                    speedControl("Dashed ring speed", id: "ring-speed", value: session.motionPreferences.ringSpeed) {
+                        session.updateMotion(ringSpeed: $0)
+                    }
                 }
-                .accessibilityIdentifier("side-padding")
+                .padding(.horizontal, 4)
             }
 
             Button("Reset to default") {
+                session.updateMotion(tokenSpeed: 1, ringSpeed: 1, slide: false)
                 session.updateLayout(vertical: BoardPreferences.defaults.vertical,
                                      padding: BoardPreferences.defaults.padding)
             }
@@ -211,7 +233,22 @@ struct LayoutSheet: View {
         .padding(.top, 16)
         .padding(.bottom, 12)
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(252), .medium])
-        .presentationDragIndicator(.visible)
+    }
+
+    private func speedControl(_ title: String, id: String, value: Double,
+                              update: @escaping (Double) -> Void) -> some View {
+        let label = String(format: "%.3g", value) + "×"
+        return VStack(spacing: 2) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(label).monospacedDigit()
+            }
+            .font(.subheadline)
+            Slider(value: Binding(get: { value }, set: update), in: MotionPreferences.speeds, step: 0.25)
+                .accessibilityLabel(title)
+                .accessibilityValue(label)
+                .accessibilityIdentifier(id)
+        }
     }
 }

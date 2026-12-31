@@ -35,6 +35,7 @@ final class GameSession {
     private(set) var game: Game?
     private(set) var inMatch = false
     private(set) var preferences: BoardPreferences
+    private(set) var motionPreferences: MotionPreferences
     private(set) var animating = false
     private(set) var rollFrame: Int?
     private(set) var visibleRoll: Int?
@@ -110,6 +111,11 @@ final class GameSession {
         soundEnabled = directory == support && (defaults.object(forKey: "match.sound") as? Bool ?? true)
         musicEnabled = directory == support && (defaults.object(forKey: "menu.music") as? Bool ?? true)
         store = MatchStore(file: directory.appending(path: "match.json"))
+        motionPreferences = MotionPreferences(
+            tokenSpeed: defaults.object(forKey: "motion.token") as? Double ?? 1,
+            ringSpeed: defaults.object(forKey: "motion.ring") as? Double ?? 1,
+            slide: defaults.bool(forKey: "motion.slide")
+        )
         preferences = BoardPreferences(
             vertical: defaults.object(forKey: "board.vertical") as? Double ?? BoardPreferences.defaults.vertical,
             padding: defaults.object(forKey: "board.padding") as? Double ?? BoardPreferences.defaults.padding
@@ -197,6 +203,16 @@ final class GameSession {
         commit(next, event, reduceMotion: reduceMotion)
     }
 
+    func updateMotion(tokenSpeed: Double? = nil, ringSpeed: Double? = nil, slide: Bool? = nil) {
+        let current = motionPreferences
+        motionPreferences = MotionPreferences(tokenSpeed: tokenSpeed ?? current.tokenSpeed,
+                                              ringSpeed: ringSpeed ?? current.ringSpeed,
+                                              slide: slide ?? current.slide)
+        defaults.set(motionPreferences.tokenSpeed, forKey: "motion.token")
+        defaults.set(motionPreferences.ringSpeed, forKey: "motion.ring")
+        defaults.set(motionPreferences.slide, forKey: "motion.slide")
+    }
+
     func updateLayout(vertical: Double? = nil, padding: Double? = nil) {
         preferences = BoardPreferences(vertical: vertical ?? preferences.vertical,
                                        padding: padding ?? preferences.padding)
@@ -229,6 +245,7 @@ final class GameSession {
             present(next, event)
             return
         }
+        let settings = motionPreferences
         let path = moved.map { Board.movementPath(from: $0.0, to: $0.1) } ?? []
         pending = (next, event)
         animating = true
@@ -253,7 +270,7 @@ final class GameSession {
                         let end = index == path.count - 1
                             ? PinPose(token: moved.1, game: next)
                             : PinPose(point: point, turns: turns)
-                        let step = TokenStep(start: start, end: end, entering: entering)
+                        let step = TokenStep(start: start, end: end, entering: entering, preferences: settings)
                         let now = ContinuousClock.now
                         movingToken = MovingToken(id: moved.0.id, step: step, started: now)
                         if !entering { playSound(.step) }

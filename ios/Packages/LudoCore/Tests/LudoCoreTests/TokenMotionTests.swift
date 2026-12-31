@@ -39,4 +39,27 @@ struct TokenMotionTests {
         #expect(step.pose(elapsed: 0.4) == still)
         #expect(step.pose(elapsed: 0.8) == still)
     }
+
+    @Test(arguments: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
+    func speedControlsAreIndependent(speed: Double) {
+        let a = PinPose(point: BoardPoint(1, 1), turns: 0)
+        let b = PinPose(point: BoardPoint(1, 2), turns: 0)
+        let settings = MotionPreferences(tokenSpeed: speed, slide: true)
+        let step = TokenStep(start: a, end: b, entering: false, preferences: settings)
+        #expect(step.duration == 0.2 / speed)
+        #expect(step.pose(elapsed: step.duration / 2).size == a.size)
+        #expect(step.pose(elapsed: step.duration) == b)
+        #expect(TokenStep(start: a, end: b, entering: true, preferences: settings).duration == 0.4 / speed)
+        #expect(settings.ringPeriod == 0.9)
+        let ring = MotionPreferences(ringSpeed: speed)
+        #expect(ring.ringPeriod == 0.9 / speed)
+        #expect(ring.tokenSpeed == 1)
+        #expect(TokenStep(start: a, end: b, entering: false, preferences: ring).pose(elapsed: 0.1).size > a.size)
+    }
+
+    @Test func invalidSpeedsAreSafe() {
+        #expect(MotionPreferences(tokenSpeed: -1).tokenSpeed == 0.5)
+        #expect(MotionPreferences(ringSpeed: 99).ringSpeed == 2)
+        #expect(MotionPreferences(ringSpeed: .nan).ringSpeed == 1)
+    }
 }
