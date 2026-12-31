@@ -324,12 +324,10 @@ public class AndroidPortTest {
             scenario.onActivity(activity -> {
                 MainActivity.Piece piece = activity.bp.get(0);
                 assertEquals(piece.startPosition, piece.currBlock);
-                float expectedX = (float) (activity.dx[piece.currBlock] * adjustedSize.get() / 100)
-                        + activity.pushXForPieces;
-                float expectedY = (float) (activity.dy[piece.currBlock] * adjustedSize.get() / 100)
-                        - activity.pushYForPieces;
-                assertEquals(expectedX, piece.piece.getTranslationX(), 0.5f);
-                assertEquals(expectedY, piece.piece.getTranslationY(), 0.5f);
+                // Blue starts in column 6, row 13 with its foot on the center of the cell.
+                float cell = adjustedSize.get() / 15f;
+                assertEquals(6.5f * cell, piece.piece.getTranslationX() + piece.piece.getPivotX(), 0.5f);
+                assertEquals(13.5f * cell, piece.piece.getTranslationY() + piece.piece.getPivotY(), 0.5f);
                 tapToken(activity, piece.piece);
             });
             waitFor(scenario, activity -> activity.bp.get(0).numberOfSteps == 6 && activity.d.canRoll());
@@ -385,7 +383,7 @@ public class AndroidPortTest {
             scenario.recreate();
             scenario.onActivity(activity -> {
                 assertTrue(activity.motion.slide);
-                assertEquals(317, activity.motion.tokenMillis(200));
+                assertEquals(286, activity.motion.stepMillis());
                 assertEquals(1216, activity.motion.ringMillis());
             });
             rollAndPickBluePiece(scenario, 6);
@@ -396,7 +394,7 @@ public class AndroidPortTest {
                 assertEquals(74f, activity.boardLayoutDialog.<Slider>findViewById(R.id.ring_speed).getValue(), 0f);
                 activity.boardLayoutDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
                         .performClick();
-                assertEquals(200, activity.motion.tokenMillis(200));
+                assertEquals(180, activity.motion.stepMillis());
                 assertEquals(900, activity.motion.ringMillis());
                 assertFalse(activity.motion.slide);
             });

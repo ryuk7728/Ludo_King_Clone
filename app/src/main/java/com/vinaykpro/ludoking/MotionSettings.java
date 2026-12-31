@@ -20,6 +20,14 @@ final class MotionSettings {
         return Math.round(normalMillis * 100f / tokenPercent);
     }
 
+    int stepMillis() {
+        return tokenMillis(180);
+    }
+
+    int yardMillis() {
+        return tokenMillis(360);
+    }
+
     int ringMillis() {
         return Math.round(900 * 100f / ringPercent);
     }
