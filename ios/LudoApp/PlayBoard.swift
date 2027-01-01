@@ -37,18 +37,8 @@ struct PlayBoard: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             ForEach(tokens) { token in
-                let movement = motion?.id == token.id ? motion : nil
-                let point = Board.point(for: token)
-                let cluster = groups[point] ?? [token]
-                let selectable = acceptingMoves && legal.contains(token.id)
-                let still = selectable ? PinPose(point: point, turns: turns)
-                    : PinPose(point: point, turns: turns, index: cluster.firstIndex(of: token) ?? 0,
-                              count: cluster.count)
-                TimelineView(.animation(paused: movement == nil)) { _ in
-                    pin(token, pose: movement?.pose ?? still, cell: cell, selectable: selectable)
-                }
-                .frame(width: side, height: side)
-                .zIndex(movement != nil ? 2 : selectable ? 1 : 0)
+                let cluster = groups[Board.point(for: token)] ?? [token]
+                piece(token, cluster: cluster, legal: legal, turns: turns, cell: cell)
             }
             ForEach(game.playingSeats, id: \.self) { seat in
                 let quadrant = (seat.rawValue + turns) % 4
@@ -93,11 +83,38 @@ struct PlayBoard: View {
         .accessibilityIdentifier("ludo-board")
     }
 
+    private func piece(_ token: Token, cluster: [Token], legal: Set<Token.ID>,
+                       turns: Int, cell: Double) -> some View {
+        let movement = motion?.id == token.id ? motion : nil
+        let index = cluster.firstIndex(of: token) ?? 0
+        let active = acceptingMoves ? cluster.filter { legal.contains($0.id) }.count : 0
+        let selectable = acceptingMoves && legal.contains(token.id)
+        let still = PinPose(point: Board.point(for: token), turns: turns,
+                            index: index, count: cluster.count, selected: selectable, activeCount: active)
+        let depth = still.depth(selected: selectable, hasSelection: active > 0, index: index)
+        let reflow: Animation? = reduceMotion || movement != nil ? nil
+            : .easeInOut(duration: 0.12 / preferences.tokenSpeed)
+        return TimelineView(.animation(paused: movement == nil)) { _ in
+            pin(token, pose: movement?.pose ?? still, cell: cell, selectable: selectable)
+        }
+        .frame(width: side, height: side)
+        .animation(reflow, value: cluster.count)
+        .zIndex(movement == nil ? depth : 120)
+    }
+
+    private func rimColor(_ seat: Seat) -> Color {
+        switch seat {
+        case .coral: Color(red: 128/255, green: 44/255, blue: 35/255).opacity(240/255)
+        case .gold: Color(red: 111/255, green: 42/255, blue: 34/255).opacity(240/255)
+        default: Color(red: 95/255, green: 31/255, blue: 50/255).opacity(228/255)
+        }
+    }
+
     private func pin(_ token: Token, pose: PinPose, cell: Double, selectable: Bool) -> some View {
         let distance = pose.size * cell
         let pinHeight = distance * (1.56 / 0.745)
-        // In the 41-unit pin layout, the center of the base is 16 units below the image center.
-        let baseOffset = game.setup.stylish ? 0 : pinHeight * 16 / 41
+        // Compress only the artwork, preserving the cell center as the pivot of both rings.
+        let baseOffset = game.setup.stylish ? 0 : pinHeight * (0.95 * 16 / 41 - 0.058 / 1.56)
         return Button {
             onMove(token.id)
         } label: {
@@ -106,13 +123,14 @@ struct PlayBoard: View {
                 .scaledToFit()
                 .frame(width: game.setup.stylish ? distance * 1.15 : pinHeight * 80 / 106,
                        height: game.setup.stylish ? distance * 1.15 : pinHeight)
+                .scaleEffect(x: 1, y: game.setup.stylish ? 1 : 0.95)
                 .background {
                     if !game.setup.stylish {
                         let diameter = distance * 1.45
-                        Circle().stroke(Color(red: 0.396, green: 0.075, blue: 0.153).opacity(0.86),
-                                        lineWidth: diameter * 0.11)
-                        .background { Circle().stroke(.black.opacity(0.19), lineWidth: diameter * 0.17) }
-                        .frame(width: diameter * 0.688, height: diameter * 0.688)
+                        Circle().stroke(rimColor(token.seat),
+                                        lineWidth: diameter * 0.09)
+                        .background { Circle().stroke(.black.opacity(0.125), lineWidth: diameter * 0.116) }
+                        .frame(width: diameter * 0.646, height: diameter * 0.646)
                         .offset(y: baseOffset)
                     }
                 }
@@ -127,6 +145,7 @@ struct PlayBoard: View {
         }
         .buttonStyle(BoardArtworkButtonStyle())
         .position(x: pose.x * cell, y: pose.y * cell - baseOffset)
+        .allowsHitTesting(selectable)
         .disabled(!selectable)
         .accessibilityLabel("\(game.setup.name(for: token.seat)), token \(token.slot + 1)")
         .accessibilityValue(positionLabel(token))
@@ -156,6 +175,24 @@ struct BoardArtwork: View {
             .resizable()
             .interpolation(.high)
             .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                Canvas { context, size in
+                    let cell = size.width / 15
+                    let colors = [Color(red: 1/255, green: 161/255, blue: 71/255),
+                                  Color(red: 1, green: 224/255, blue: 27/255),
+                                  Color(red: 236/255, green: 29/255, blue: 39/255),
+                                  Color(red: 41/255, green: 182/255, blue: 246/255)]
+                    for corner in 0..<4 {
+                        for slot in 0..<4 {
+                            let x = CGFloat(2 + 9 * (corner % 2) + 2 * (slot % 2))
+                            let y = CGFloat(2 + 9 * (corner / 2) + 2 * (slot / 2))
+                            let rect = CGRect(x: (x - 0.535) * cell, y: (y - 0.535) * cell,
+                                              width: 1.07 * cell, height: 1.07 * cell)
+                            context.fill(Path(ellipseIn: rect), with: .color(colors[corner]))
+                        }
+                    }
+                }.allowsHitTesting(false)
+            }
             .rotationEffect(.degrees(90))
     }
 }
@@ -173,6 +210,12 @@ private struct SelectionRing: View {
             Canvas { context, size in
                 let side = min(size.width, size.height)
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let radius = side * 0.44
+                let band = CGRect(x: center.x - radius, y: center.y - radius,
+                                  width: radius * 2, height: radius * 2)
+                context.stroke(Path(ellipseIn: band),
+                               with: .color(Color(red: 35/255, green: 20/255, blue: 26/255).opacity(0.72)),
+                               lineWidth: side * 0.115)
                 // Stroke the arcs separately. Combining the paths can join neighboring
                 // endpoints and turn the seven dashes into one nearly continuous arc.
                 for index in 0..<7 {
@@ -182,10 +225,10 @@ private struct SelectionRing: View {
                                           y: center.y + sin(angle * .pi / 180) * side * 0.44))
                     dash.addArc(center: center, radius: side * 0.44, startAngle: .degrees(angle),
                                 endAngle: .degrees(angle + 19), clockwise: false)
-                    context.stroke(dash, with: .color(.black.opacity(0.78)),
-                                   style: StrokeStyle(lineWidth: side * 0.115, lineCap: .round))
+                    context.stroke(dash, with: .color(.black.opacity(0.42)),
+                                   style: StrokeStyle(lineWidth: side * 0.134, lineCap: .round))
                     context.stroke(dash, with: .color(.white),
-                                   style: StrokeStyle(lineWidth: side * 0.084, lineCap: .round))
+                                   style: StrokeStyle(lineWidth: side * 0.09, lineCap: .round))
                 }
             }
         }.allowsHitTesting(false)

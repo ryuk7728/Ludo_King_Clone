@@ -25,5 +25,5 @@ public struct MotionPreferences: Equatable, Sendable {
         return -360 * turns.truncatingRemainder(dividingBy: 1)
     }
 
-    public var ringPeriod: Double { 0.9 / ringSpeed }
+    public var ringPeriod: Double { 1 / ringSpeed }
 }

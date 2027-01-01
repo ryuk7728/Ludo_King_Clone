@@ -53,9 +53,9 @@ struct TokenMotionTests {
         #expect(step.pose(elapsed: step.duration / 2).size == a.size)
         #expect(step.pose(elapsed: step.duration) == b)
         #expect(TokenStep(start: a, end: b, entering: true, preferences: settings).duration == 0.25 / speed)
-        #expect(settings.ringPeriod == 0.9)
+        #expect(settings.ringPeriod == 1.0)
         let ring = MotionPreferences(ringSpeed: speed)
-        #expect(ring.ringPeriod == 0.9 / speed)
+        #expect(ring.ringPeriod == 1.0 / speed)
         #expect(ring.tokenSpeed == 1)
         #expect(ring.selectionAngle(elapsed: -0.01) == 0)
         #expect(ring.selectionAngle(elapsed: ring.ringPeriod / 4) == -90)
@@ -84,15 +84,15 @@ struct TokenMotionTests {
     func captureRetracesTrackWithoutAnotherHop(seat: Seat) throws {
         var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: seat))
         let yard = PinPose(token: game.tokens[0], game: game)
-        for distance in [1, 13, 25, 50] {
+        for distance in 0...50 {
             game.tokens[0].position = .moving(distance)
             let step = try #require(TokenStep(returning: game.tokens[0], in: game,
                                               preferences: MotionPreferences(tokenSpeed: 2)))
-            #expect(step.duration == 0.5)
+            #expect(abs(step.duration - (Double(distance) * 0.034 + 0.530) / 2) < 1e-10)
             #expect(step.pose(elapsed: 0) == PinPose(token: game.tokens[0], game: game))
-            #expect(step.pose(elapsed: 0.39) == PinPose(point: Board.track[seat.rawValue * 13],
+            #expect(step.pose(elapsed: Double(distance) * 0.034 / 2) == PinPose(point: Board.track[seat.rawValue * 13],
                                                         turns: 3 - seat.rawValue))
-            #expect(step.pose(elapsed: 0.5) == yard)
+            #expect(step.pose(elapsed: step.duration) == yard)
         }
         game.tokens[0].position = .home
         #expect(TokenStep(returning: game.tokens[0], in: game, preferences: MotionPreferences()) == nil)
@@ -113,10 +113,10 @@ struct TokenMotionTests {
         #expect(game.isValidSnapshot)
         let blue = game.tokens[0], green = game.tokens[8]
         let small = PinPose(token: blue, game: game)
-        #expect(small.size == 0.745 / 2)
+        #expect(small.size == 0.745 * 0.67)
         #expect(game.roll(3) == .choose)
         let front = PinPose(token: blue, game: game)
-        #expect(front == PinPose(point: Board.point(for: blue), turns: 0))
+        #expect(front.x == small.x && front.y == small.y && front.size == 0.745)
         #expect(PinPose(token: green, game: game).size == small.size)
         #expect(game.move(blue.id) == .moved(captured: true, reachedHome: false))
         #expect(game.tokens[4].position == .yard)
@@ -137,5 +137,43 @@ struct TokenMotionTests {
         #expect(MotionPreferences(tokenSpeed: -1).tokenSpeed == 0.5)
         #expect(MotionPreferences(ringSpeed: 99).ringSpeed == 2)
         #expect(MotionPreferences(ringSpeed: .nan).ringSpeed == 1)
+    }
+    @Test func measuredCapturesStayWithinOneVideoFrame() throws {
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))
+        for (distance, frames) in [(6, 22), (17, 34), (19, 36), (33, 49), (35, 52)] {
+            game.tokens[4].position = .moving(distance)
+            let step = try #require(TokenStep(returning: game.tokens[4], in: game, preferences: .init()))
+            #expect(abs(step.duration * 30 - Double(frames)) < 1)
+            for index in 0...distance {
+                let expected = PinPose(point: Board.track[distance - index], turns: 0)
+                let pose = step.pose(elapsed: Double(index) * 0.034)
+                #expect(abs(expected.x - pose.x) + abs(expected.y - pose.y) < 1e-8)
+            }
+        }
+    }
+
+    @Test func sharedSquaresAndDepthFollowRotatedBoard() {
+        let points = Board.track + Seat.allCases.flatMap { Board.lane(for: $0) }
+        for turns in 0...3 {
+            let centers = points.map { PinPose(point: $0, turns: turns) }
+            var checked = 0
+            for top in centers {
+                for below in centers where below.x == top.x && below.y == top.y + 1 {
+                    #expect(top.depth(selected: false, hasSelection: false, index: 15)
+                          < below.depth(selected: false, hasSelection: false, index: 0))
+                    checked += 1
+                }
+            }
+            #expect(checked == 56)
+            for square in Board.safeSquares {
+                for count in 2...4 {
+                    let pins = (0..<count).map { PinPose(point: Board.track[square], turns: turns,
+                                                          index: $0, count: count) }
+                    let horizontal = abs(centers[square].y - 7.5) > abs(centers[square].x - 7.5)
+                    #expect(Set(pins.map(\.x)).count == (horizontal ? count : 1))
+                    #expect(Set(pins.map(\.y)).count == (horizontal ? 1 : count))
+                }
+            }
+        }
     }
 }

@@ -236,16 +236,40 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 30), .completed)
     }
 
+    func testSharedPinCanCaptureAndLeaveGreenVisible() {
+        let app = launch(rolls: "3,5", shared: true)
+        let die = app.buttons["roll-die"]
+        waitForEnabled(die)
+        capture("stacks", app)
+        die.tap()
+        let blue = app.buttons["board-token-3-0"]
+        let green = app.buttons["board-token-1-0"]
+        waitForEnabled(blue)
+        XCTAssertFalse(green.isEnabled)
+        capture("shared", app)
+        blue.tap()
+        waitForValue("In yard", on: app.buttons["board-token-0-0"])
+        waitForEnabled(die)
+        XCTAssertEqual(green.value as? String, "On the board")
+        capture("returned", app)
+        die.tap()
+        waitForEnabled(blue)
+        blue.tap()
+        waitForEnabled(die)
+        XCTAssertEqual(blue.value as? String, "On the board")
+    }
+
     func testGameplayVideo() {
-        let app = launch(rolls: "6,4,3,5,1", recording: true)
+        let app = launch(rolls: "6,4,3,5,1,1,1,1,1,1", recording: true)
         XCTAssertTrue(app.images["match-results"].waitForExistence(timeout: 100))
         Thread.sleep(forTimeInterval: 4)
     }
 
-    private func launch(rolls: String, nearFinish: Bool = false, recording: Bool = false) -> XCUIApplication {
+    private func launch(rolls: String, nearFinish: Bool = false, recording: Bool = false, shared: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--test-session=\(UUID().uuidString)", "--rolls=\(rolls)"]
         if recording { app.launchArguments.append("--record-demo-audio") }
+        if shared { app.launchArguments.append("--shared-test") }
         if nearFinish { app.launchArguments.append("--near-finish") }
         app.launch()
         return app

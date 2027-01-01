@@ -135,6 +135,7 @@ final class GameSession {
         #if DEBUG
         if directory != support, game == nil {
             if args.contains("--near-finish") { start(Game.finishingTestMatch()) }
+            else if args.contains("--shared-test") { start(Game.captureTestMatch()) }
             else if recordDemoAudio {
                 try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory
                     .appendingPathComponent("gameplay-cues.txt"))
@@ -173,6 +174,13 @@ final class GameSession {
         guard game?.tokens[4].position == .yard else { return }
         try await playTurn()
         guard game?.turn == .coral, game?.tokens[0].position == .moving(8) else { return }
+        for distance in [6, 17, 19, 33, 35] {
+            start(Game.returnTestMatch(distance: distance))
+            try await Task.sleep(for: .milliseconds(650))
+            try await playTurn()
+            guard game?.tokens[4].position == .yard, game?.turn == .indigo,
+                  game?.phase == .roll, !animating else { return }
+        }
         start(Game.rankedTestMatch())
         try await Task.sleep(for: .seconds(2))
         try await playTurn()
@@ -326,9 +334,18 @@ final class GameSession {
                     }), let retreat = TokenStep(returning: pair.0, in: previous, preferences: settings) {
                         // Use the committed attacker while the victim runs back. No second implicit move.
                         game = next
-                        movingToken = MovingToken(id: pair.0.id, step: retreat, started: .now)
+                        let began = ContinuousClock.now
+                        movingToken = MovingToken(id: pair.0.id, step: retreat, started: began)
                         playSound(.capture)
-                        try await Task.sleep(for: .seconds(retreat.duration))
+                        try await Task.sleep(until: began.advanced(by: .seconds(retreat.duration)), clock: .continuous)
+                        #if DEBUG
+                        if recordDemoAudio, case let .moving(distance) = pair.0.position {
+                            let elapsed = began.duration(to: .now).components
+                            let seconds = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+                            print("LUDO_RETURN", distance, retreat.duration, seconds)
+                            recordCue("return-" + String(distance) + "-" + String(seconds))
+                        }
+                        #endif
                     } else if event == .finished {
                         movingToken = nil
                         showingRank = true
@@ -378,20 +395,24 @@ final class GameSession {
         }
     }
 
+    #if DEBUG
+    private func recordCue(_ name: String) {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("gameplay-cues.txt")
+        if !FileManager.default.fileExists(atPath: file.path) {
+            FileManager.default.createFile(atPath: file.path, contents: nil)
+        }
+        if let stream = try? FileHandle(forWritingTo: file) {
+            defer { try? stream.close() }
+            _ = try? stream.seekToEnd()
+            try? stream.write(contentsOf: Data("\(Date().timeIntervalSince1970) \(name)\n".utf8))
+        }
+    }
+    #endif
+
     private func playSound(_ effect: MatchAudio.Effect) {
         guard soundEnabled else { return }
         #if DEBUG
-        if recordDemoAudio {
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("gameplay-cues.txt")
-            if !FileManager.default.fileExists(atPath: file.path) {
-                FileManager.default.createFile(atPath: file.path, contents: nil)
-            }
-            if let stream = try? FileHandle(forWritingTo: file) {
-                defer { try? stream.close() }
-                _ = try? stream.seekToEnd()
-                try? stream.write(contentsOf: Data("\(Date().timeIntervalSince1970) \(effect.rawValue)\n".utf8))
-            }
-        }
+        if recordDemoAudio { recordCue(effect.rawValue) }
         #endif
         audio.play(effect)
     }
@@ -462,7 +483,7 @@ struct LudoScreen: View {
         .onChange(of: phase, initial: true) { _, newPhase in
             session.setForeground(newPhase == .active)
         }
-        .alert("Table Ludo", isPresented: Binding(
+        .alert("Ludo", isPresented: Binding(
             get: { session.error != nil },
             set: { if !$0 { session.error = nil } }
         )) {

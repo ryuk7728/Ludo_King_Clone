@@ -62,6 +62,18 @@ extension Game {
         game.tokens[4].position = .moving(42)
         game.tokens[8].position = .moving(26)
         game.tokens[12].position = .moving(10)
+        // Two perpendicular lines of three and a home-lane/track overlap.
+        for (slot, progress) in [(5, 13), (9, 0), (13, 39), (6, 0), (10, 39), (14, 26),
+                                 (15, 51), (11, 13)] {
+            game.tokens[slot].position = .moving(progress)
+        }
+        return game
+    }
+
+    public static func returnTestMatch(distance: Int) -> Game {
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))
+        game.tokens[0].position = .moving(distance + 12)
+        game.tokens[4].position = .moving(distance)
         return game
     }
 

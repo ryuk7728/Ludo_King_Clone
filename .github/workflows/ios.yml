@@ -87,7 +87,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iPhone-17-gameplay
-          path: ${{ runner.temp }}/iPhone-17-Gameplay.mp4
+          path: |
+            ${{ runner.temp }}/iPhone-17-Gameplay.mp4
+            ${{ runner.temp }}/gameplay-cues.txt
           if-no-files-found: error
       - name: Retain simulator test results
         if: always()
@@ -147,3 +149,35 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/TableLudo.xcarchive" \
             -exportPath "$RUNNER_TEMP/TestFlightExport" \
             -exportOptionsPlist "$signing/ExportOptions.plist" "${auth[@]}"
+
+  iphone-package:
+    if: startsWith(github.ref, 'refs/tags/ios-gameplay-')
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the unsigned arm64 device package and verify launcher metadata
+        run: |
+          set -euo pipefail
+          xcodebuild build -project ios/LudoApp.xcodeproj -scheme LudoApp \
+            -destination 'generic/platform=iOS' -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/device-build" CODE_SIGNING_ALLOWED=NO
+          mkdir -p "$RUNNER_TEMP/stage/Payload"
+          cd "$RUNNER_TEMP/stage"
+          ditto "$RUNNER_TEMP/device-build/Build/Products/Release-iphoneos/LudoApp.app" Payload/LudoApp.app
+          app=Payload/LudoApp.app
+          test "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = Ludo
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.ryuk7728.tableludo
+          test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon
+          test -s "$app/Assets.car"
+          lipo -verify_arch arm64 "$app/LudoApp"
+          ditto -c -k --keepParent Payload "$RUNNER_TEMP/Ludo-unsigned.ipa"
+          cd "$RUNNER_TEMP"
+          shasum -a 256 Ludo-unsigned.ipa > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPhone-unsigned
+          path: |
+            ${{ runner.temp }}/Ludo-unsigned.ipa
+            ${{ runner.temp }}/SHA256SUMS
+          if-no-files-found: error

@@ -10,39 +10,44 @@ public struct PinPose: Equatable, Sendable {
         self.size = size
     }
 
-    public init(point: BoardPoint, turns: Int, index: Int = 0, count: Int = 1) {
-        let columns = Int(ceil(sqrt(Double(count))))
-        let rows = (count + columns - 1) / columns
-        let spacing = 0.745 / Double(columns)
-        // Center incomplete rows too, e.g. the third piece in a 2+1 stack.
-        let row = index / columns
-        let inRow = min(columns, count - row * columns)
+    public init(point: BoardPoint, turns: Int, index: Int = 0, count: Int = 1,
+                selected: Bool = false, activeCount: Int = 0) {
         let rotated = (0..<turns).reduce(point) { p, _ in BoardPoint(p.column, 14 - p.row) }
-        // Only the four finish squares use a single line across the lane.
-        if count > 1 && abs(rotated.row - 7) + abs(rotated.column - 7) == 1 {
-            let offset = (Double(index) - Double(count - 1) / 2) * 0.98 / Double(count)
-            self.init(x: rotated.column + 0.5 + (rotated.column == 7 ? offset : 0),
-                      y: rotated.row + 0.5 + (rotated.row == 7 ? offset : 0),
-                      size: 0.745 / Double(count))
+        let x = rotated.column + 0.5, y = rotated.row + 0.5
+        guard count > 1 else {
+            self.init(x: x, y: y, size: 0.745)
             return
         }
-        self.init(x: rotated.column + 0.5 + (Double(index % columns) - Double(inRow - 1) / 2) * spacing,
-                  y: rotated.row + 0.5 + (Double(row) - Double(rows - 1) / 2) * spacing,
-                  size: spacing)
+        // Use screen coordinates so rotating the board keeps each line across its lane.
+        let horizontal = abs(rotated.row - 7) >= abs(rotated.column - 7)
+        let finished = abs(rotated.row - 7) + abs(rotated.column - 7) == 1
+        let lines = finished ? 1 : (count + 3) / 4
+        let width = (count + lines - 1) / lines
+        let row = index / width
+        let inRow = min(width, count - row * width)
+        let factor = finished ? 1 / Double(count) : min(0.67, 1.44 / Double(width))
+        let spacing = finished ? 0.98 / Double(count) : 0.55 * factor
+        let along = (Double(index % width) - Double(inRow - 1) / 2) * spacing
+        let across = (Double(row) - Double(lines - 1) / 2) * 0.95 / Double(lines)
+        let zoom = selected ? (activeCount == 1 ? 1 : min(1, factor * 1.45)) : factor
+        self.init(x: x + (horizontal ? along : across), y: y + (horizontal ? across : along),
+                  size: 0.745 * zoom)
     }
 
     public init(token: Token, game: Game) {
         let point = Board.point(for: token)
-        // A selectable pin comes forward at the center of its square.
-        // Use this same pose for the first frame after the tap.
-        if game.legalMoves.contains(token) {
-            self.init(point: point, turns: 3 - game.setup.firstSeat.rawValue)
-            return
-        }
-        let active = game.playingSeats
-        let group = game.tokens.filter { active.contains($0.seat) && Board.point(for: $0) == point }
+        let seats = game.playingSeats
+        let group = game.tokens.filter { seats.contains($0.seat) && Board.point(for: $0) == point }
+        let legal = Set(game.legalMoves.map(\.id))
         self.init(point: point, turns: 3 - game.setup.firstSeat.rawValue,
-                  index: group.firstIndex(of: token) ?? 0, count: max(1, group.count))
+                  index: group.firstIndex(of: token) ?? 0, count: max(1, group.count),
+                  selected: legal.contains(token.id), activeCount: group.filter { legal.contains($0.id) }.count)
+    }
+
+    // Keep the smaller heads visible even when the playable pin grows behind them.
+    public func depth(selected: Bool, hasSelection: Bool, index: Int) -> Double {
+        let layer = hasSelection ? (selected ? 100.0 : 101.0) : floor(y) + 1
+        return layer + Double(index) * 0.04
     }
 
     fileprivate func toward(_ end: Self, fraction: Double, lift: Double, scale: Double) -> Self {
@@ -57,8 +62,12 @@ public struct TokenStep: Equatable, Sendable {
     private let preferences: MotionPreferences
     private let retreat: [PinPose]
     public var isCaptureReturn: Bool { !retreat.isEmpty }
+    private var reverseTime: Double {
+        Double(retreat.count - 1) * 0.034 / preferences.tokenSpeed
+    }
+
     public var duration: Double {
-        if isCaptureReturn { return 1 / preferences.tokenSpeed }
+        if isCaptureReturn { return reverseTime + 0.530 / preferences.tokenSpeed }
         return entering ? preferences.yardDuration : preferences.stepDuration
     }
 
@@ -89,15 +98,14 @@ public struct TokenStep: Equatable, Sendable {
         guard elapsed > 0 else { return start }
         guard elapsed < duration else { return end }
         if isCaptureReturn {
-            let t = elapsed / duration
-            if t >= 0.78 {
-                let fraction = (1 - cos(Double.pi * (t - 0.78) / 0.22)) / 2
-                return retreat[0].toward(end, fraction: fraction, lift: 0, scale: 1)
+            if elapsed >= reverseTime {
+                let t = (elapsed - reverseTime) / (duration - reverseTime)
+                return retreat[0].toward(end, fraction: (1 - cos(Double.pi * t)) / 2, lift: 0, scale: 1)
             }
-            let remaining = Double(retreat.count - 1) * (1 - t / 0.78)
+            let remaining = Double(retreat.count - 1) * (1 - elapsed / reverseTime)
             let i = Int(remaining)
             let next = min(i + 1, retreat.count - 1)
-            let fraction = (1 - cos(Double.pi * (remaining - Double(i)))) / 2
+            let fraction = remaining - Double(i)
             return retreat[i].toward(next == retreat.count - 1 ? start : retreat[next],
                                      fraction: fraction, lift: 0, scale: 1)
         }

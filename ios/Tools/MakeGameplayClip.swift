@@ -31,12 +31,15 @@ let cues = cueLog.split(separator: "\n").compactMap { line -> (Double, String)? 
 var included: Set<String> = []
 var insertAt = CMTime.zero
 let starts = cues.filter { $0.1 == "start" }.map { $0.0 }
-guard starts.count == 3, let firstRoll = cues.first(where: { $0.1 == "dice" }),
+guard starts.count == 8, let firstRoll = cues.first(where: { $0.1 == "dice" }),
       let victory = cues.first(where: { $0.1 == "victory" }) else {
-    throw ClipError("The recording did not reach all three game states.")
+    throw ClipError("The recording did not reach all eight game states.")
 }
-let sections = [(firstRoll.0 - 1.6, starts[1]), (starts[1] + 0.5, starts[2]),
-                (starts[2] + 0.5, min(victory.0 + 3.5, recordingDuration))]
+var sections = [(firstRoll.0 - 1.6, starts[1])]
+for i in 1..<starts.count {
+    let stop = i + 1 == starts.count ? min(victory.0 + 3.5, recordingDuration) : starts[i + 1]
+    sections.append((starts[i] + 0.15, stop))
+}
 for (start, end) in sections {
     guard start >= 0, end > start, end <= recordingDuration + 0.5 else {
         throw ClipError("Gameplay segment falls outside recording.")
@@ -46,7 +49,7 @@ for (start, end) in sections {
         end: CMTime(seconds: min(end, recordingDuration), preferredTimescale: 600)
     )
     try track.insertTimeRange(range, of: source, at: insertAt)
-    for (index, cue) in cues.enumerated() where cue.0 >= start && cue.0 < end {
+    for (index, cue) in cues.enumerated() where cue.0 >= start && cue.0 < end && !cue.1.hasPrefix("return-") {
         let directory = URL(fileURLWithPath: "ios/LudoApp/Assets.xcassets/match-sound-\(cue.1).dataset")
         guard let file = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .first(where: { ["mp3", "wav"].contains($0.pathExtension) }) else { throw ClipError("Missing sound: \(cue.1)") }
