@@ -1,0 +1,29 @@
+name: Publish tested Android preview 288
+on:
+  push:
+    branches: [publish-android-288]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android-checks
+          run-id: 53168126355
+          github-token: ${{ github.token }}
+          path: tested
+      - name: Verify the APK and publish the tested build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v8.0.0.288-motion-preview
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" --jq .object.sha)" = f5e309e653ffda0b4660d946ae7f4ba641116012
+          cp tested/app/build/outputs/apk/debug/app-debug.apk Ludo-288.apk
+          echo '9c5ff22e4c88e61208b42adbd03847b76fdf5d5672d4bf7dda68017d74f311e6  Ludo-288.apk' > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          gh release create "$tag" --verify-tag --prerelease --title "Ludo for Android · 8.0.0.288" \
+            --notes-file .github/preview-288.md Ludo-288.apk SHA256SUMS
