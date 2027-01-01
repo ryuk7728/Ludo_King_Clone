@@ -1,0 +1,29 @@
+name: Publish tested Android preview 285
+on:
+  push:
+    branches: [publish-android-285]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android-checks
+          run-id: 53098193325
+          github-token: ${{ github.token }}
+          path: tested
+      - name: Verify the APK and publish the tested build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v8.0.0.285-motion-preview
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" --jq .object.sha)" = 3032d17aeaed7a9c143388c97b730e7c6f198f33
+          cp tested/app/build/outputs/apk/debug/app-debug.apk Ludo-Motion-285.apk
+          echo '270a9964e287e393010bcc6aa1691d4a69b1fe40beb61ec81ac3aacc8c34cd56  Ludo-Motion-285.apk' > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          gh release create "$tag" --verify-tag --prerelease --title "Ludo Motion · 8.0.0.285" \
+            --notes-file .github/preview-285.md Ludo-Motion-285.apk SHA256SUMS
