@@ -70,6 +70,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String SLIDE = "motion.slide";
     MotionSettings motion = new MotionSettings(100, 100, false);
     AlertDialog boardLayoutDialog;
+    private final BoardEffects.YardSpots yardSpots = new BoardEffects.YardSpots();
     ImageView ludoBoard,redHomeBlink,red1activecircle,red2activecircle,red3activecircle,red4activecircle;
     View step1,step2,step3,step4,step5,step6;
     ConstraintLayout completeBackground,redpiece1,redpiece2,redpiece3,redpiece4,greenpiece1,greenpiece2,greenpiece3,greenpiece4,bluepiece1,bluepiece2,bluepiece3,bluepiece4,yellowpiece1,yellowpiece2,yellowpiece3,yellowpiece4;
@@ -279,8 +280,10 @@ public class MainActivity extends AppCompatActivity {
                 params.bottomToBottom = pieceIcon.getId();
                 readyToPick.setLayoutParams(params);
             }
+            // Inactive badges can draw over a playable pin without intercepting a tap.
+            piece.setClickable(false);
             piece.setClipChildren(false);
-            pieceStandIcon.setImageDrawable(new BoardEffects.Foot());
+            pieceStandIcon.setImageDrawable(new BoardEffects.Foot(color));
             readyToPick.setImageDrawable(new SelectionRing());
             rotateAnimator = ObjectAnimator.ofFloat(readyToPick,"rotation",360,0);
             rotateAnimator.setDuration(motion.ringMillis());
@@ -295,6 +298,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             cancelFrame();
+            piece.animate().cancel();
             deadline = SystemClock.uptimeMillis();
             int roll = currentPlayerDice;
             currentPlayerDice = -1;
@@ -361,7 +365,7 @@ public class MainActivity extends AppCompatActivity {
         void makeAlive() {
             putOnBoard();
             travel(landingPose(this), motion.yardMillis(), false, () -> {
-                checkAdjustments(currBlock);
+                regroup(currBlock);
                 isDiceMovableExtraChance = true;
                 if (isBotPiece) {
                     scheduleBot();
@@ -371,62 +375,64 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        void die() {
-            int capturedAt = currBlock;
-            int distance = (capturedAt - startPosition + 52) % 52;
+        void returnToYard(Runnable landed) {
+            int distance = (currBlock - startPosition + 52) % 52;
             isAlive = false;
             isClickable = false;
             isReadyToEnterWinnerZone = false;
             currBlock = -1;
             currWinnerBlock = 0;
             numberOfSteps = 0;
-            checkAdjustments(capturedAt);
             playCue(R.raw.death);
+            cancelFrame();
+            piece.animate().cancel();
             TokenPose yard = new TokenPose(defX, defY, pinScale);
+            int duration = motion.captureMillis(distance);
+            int track = motion.tokenMillis(distance * 35);
+            long began = SystemClock.uptimeMillis();
             if (settlingTurn || !animationsEnabled()) {
                 applyPose(yard);
-                return;
-            }
-            // Retrace the outer track quickly, then glide back into the correct yard slot.
-            long began = SystemClock.uptimeMillis();
-            int duration = motion.tokenMillis(1000);
-            piece.setElevation(110);
-            frame = new Runnable() {
-                @Override public void run() {
-                    float t = (SystemClock.uptimeMillis() - began) / (float) duration;
-                    if (t >= 1) {
-                        applyPose(yard);
-                        piece.setElevation(0);
-                        frame = null;
-                        return;
+            } else {
+                piece.setElevation(110);
+                frame = new Runnable() {
+                    @Override public void run() {
+                        long elapsed = SystemClock.uptimeMillis() - began;
+                        if (elapsed >= duration) return;
+                        if (elapsed < track) {
+                            // Use constant speed through corners instead of stopping at every cell.
+                            float left = distance * (1f - elapsed / (float) track);
+                            int index = (int) left;
+                            TokenPose a = squarePose((startPosition + index) % 52);
+                            TokenPose b = squarePose((startPosition + index + 1) % 52);
+                            applyPose(a.linear(b, left - index));
+                        } else {
+                            float t = (elapsed - track) / (float) (duration - track);
+                            applyPose(squarePose(startPosition).toward(yard, t, blockSize, false));
+                        }
+                        piece.postOnAnimation(this);
                     }
-                    float left = Math.max(0, distance * (1 - t / .78f));
-                    int index = (int) left;
-                    TokenPose a = squarePose((startPosition + index) % 52);
-                    TokenPose b = squarePose((startPosition + index + 1) % 52);
-                    applyPose(t < .78f ? a.toward(b, left - index, blockSize, false)
-                            : a.toward(yard, (t - .78f) / .22f, blockSize, false));
-                    piece.postOnAnimation(this);
-                }
-            };
-            frame.run();
+                };
+                frame.run();
+            }
+            // The same completion settles the victim and releases the dice, even on pause.
+            scheduleTurn(() -> {
+                cancelFrame();
+                applyPose(yard);
+                piece.setElevation(0);
+                landed.run();
+            }, Math.max(0, began + duration - SystemClock.uptimeMillis()));
         }
 
         void updateElevation() {
-            if (currBlock >= 24 && currBlock <= 51) {
-                piece.setElevation(51 - currBlock);
-            } else if (currBlock >= 64 && currBlock <= 69) {
-                piece.setElevation(70 - currBlock);
-            } else {
-                piece.setElevation(currBlock);
-            }
+            piece.setElevation(currBlock < 0 ? 0 : 1 + ROWS[currBlock]);
         }
 
         void activeState()
         {
             isClickable = true;
+            piece.setClickable(!isBotPiece);
             if (isAlive) checkAdjustments(currBlock);
-            piece.setElevation(100);
+            else piece.setElevation(100);
             rotateAnimator.setDuration(motion.ringMillis());
             if (animationsEnabled()) rotateAnimator.start();
             readyToPick.setVisibility(View.VISIBLE);
@@ -435,6 +441,7 @@ public class MainActivity extends AppCompatActivity {
         void inactiveState()
         {
             isClickable = false;
+            piece.setClickable(false);
             if (!isAlive) piece.setElevation(0);
             rotateAnimator.cancel();
             readyToPick.setVisibility(View.INVISIBLE);
@@ -452,7 +459,7 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 currBlock = (currBlock + 1) % 52;
             }
-            checkAdjustments(previous);
+            regroup(previous);
 
             if(currBlock==endPosition) { winnerBlocks = getWinnerBlocks(endPosition); isReadyToEnterWinnerZone = true; }
 
@@ -468,7 +475,7 @@ public class MainActivity extends AppCompatActivity {
 
                     numberOfSteps++;
 
-                    boolean isDeadChanceAvailable = false;
+                    Piece victim = null;
 
                     if (MatchRules.isSafeSquare(currBlock)) {
                         playCue(R.raw.safe);
@@ -490,13 +497,14 @@ public class MainActivity extends AppCompatActivity {
                             }
                         }
                     } else {
-                        isDeadChanceAvailable = checkDeath(this,currBlock);
+                        victim = captureTarget(this, currBlock);
                     }
 
-                    checkAdjustments(currBlock);
-                    if (diceValue == 6 || currWinnerBlock > 5 || isDeadChanceAvailable) {
-                        if (isDeadChanceAvailable) scheduleTurn(this::extraRoll, motion.tokenMillis(1000));
-                        else extraRoll();
+                    if (victim != null) victim.returnToYard(this::extraRoll);
+                    regroup(currBlock);
+                    if (victim != null) return;
+                    if (diceValue == 6 || currWinnerBlock > 5) {
+                        extraRoll();
                     } else {
                         switchPlayers();
                     }
@@ -851,37 +859,59 @@ public class MainActivity extends AppCompatActivity {
         return squarePose(square).place(square, group.indexOf(mover), group.size(), blockSize);
     }
 
-    private void arrange(int square, List<Piece> group) {
+    private void arrange(int square, List<Piece> group, boolean animate) {
+        int active = 0;
+        for (Piece token : group) if (token.isClickable) active++;
+        TokenPose center = squarePose(square);
         for (int i = 0; i < group.size(); i++) {
             Piece token = group.get(i);
-            TokenPose center = squarePose(square);
-            token.applyPose(token.isClickable ? center : center.place(square, i, group.size(), blockSize));
+            TokenPose slot = center.place(square, i, group.size(), blockSize);
+            TokenPose target = slot;
+            if (token.isClickable) {
+                // Enlarge in place. Multiple playable pins must keep distinct centers.
+                target = new TokenPose(slot.x, slot.y, active == 1 ? pinScale
+                        : Math.min(pinScale, slot.scale * 1.45f));
+            }
+            View view = token.piece;
+            view.animate().cancel();
+            if (animate && !settlingTurn && animationsEnabled()) {
+                view.animate().translationX(target.x).translationY(target.y)
+                        .scaleX(target.scale).scaleY(target.scale)
+                        .setDuration(motion.tokenMillis(120)).start();
+            } else {
+                token.applyPose(target);
+            }
             token.updateElevation();
-            token.piece.setElevation((token.isClickable ? 100 : token.piece.getElevation()) + i * 0.05f);
+            // Small badges stay visible in front of the enlarged pin and pass through taps.
+            float depth = active == 0 ? view.getElevation() : token.isClickable ? 100 : 101;
+            view.setElevation(depth + i * .04f);
         }
     }
 
+    private void regroup(int square) {
+        if (square >= 0) arrange(square, occupants(square), true);
+    }
+
     void checkPantaAdjustments(String color, int square) {
-        arrange(square, getPiecesByColor(color));
+        arrange(square, getPiecesByColor(color), false);
     }
 
     private void checkAdjustments(int square) {
-        if (square >= 0) arrange(square, occupants(square));
+        if (square >= 0) arrange(square, occupants(square), false);
     }
 
-    private boolean checkDeath(Piece killer, int square) {
+    private Piece captureTarget(Piece killer, int square) {
         for (Player opponent : players) {
             if (!MatchRules.canCapture(square, killer.colour, opponent.color, gametype == 2)) {
                 continue;
             }
             for (Piece piece : getPiecesByColor(opponent.color)) {
                 if (piece.isAlive && piece.currBlock == square) {
-                    piece.die();
-                    return true;
+                    return piece;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     class Dice
@@ -2092,6 +2122,7 @@ public class MainActivity extends AppCompatActivity {
             for (List<Piece> pieces : Arrays.asList(rp, gp, bp, yp)) {
                 for (Piece piece : pieces) {
                     piece.rotateAnimator.cancel();
+                    piece.piece.animate().cancel();
                 }
             }
             if (burst != null) burst.stop();
@@ -2346,6 +2377,7 @@ public class MainActivity extends AppCompatActivity {
         boardFrame = findViewById(R.id.relativeLayout);
         displayMetrics = getResources().getDisplayMetrics();
         ludoBoard = findViewById(R.id.imageView);
+        ludoBoard.getOverlay().add(yardSpots);
         red1activecircle = findViewById(R.id.red1activecircle);
         red2activecircle = findViewById(R.id.red2activecircle);
         red3activecircle = findViewById(R.id.red3activecircle);
@@ -2651,6 +2683,7 @@ public class MainActivity extends AppCompatActivity {
         boardSize = size;
         ludoBoard.setLayoutParams(new RelativeLayout.LayoutParams(size, size));
         blockSize = size / 15f;
+        yardSpots.setBounds(0, 0, size, size);
         sizeOfBox = Math.round(blockSize * 0.15f);
         int bubbleSize = Math.round(blockSize * 1.3f);
         for (View bubble : new View[]{step1, step2, step3, step4, step5, step6}) {
@@ -2788,7 +2821,7 @@ public class MainActivity extends AppCompatActivity {
         return Math.round(value * displayMetrics.density);
     }
 
-    private void placePieces() {
+    void placePieces() {
         for (List<Piece> pieces : Arrays.asList(rp, gp, bp, yp)) {
             for (int i = 0; i < pieces.size(); i++) {
                 Piece piece = pieces.get(i);
@@ -2804,6 +2837,12 @@ public class MainActivity extends AppCompatActivity {
                 piece.cancelFrame();
                 piece.piece.animate().cancel();
                 if (!piece.isAlive && !piece.isClickable) piece.piece.setElevation(0);
+                if (normalPiece) {
+                    // Keep the tip over the foot, bringing the head down by about .10 cell.
+                    piece.pieceIcon.setPivotY(pivotY);
+                    piece.pieceIcon.setScaleY(.95f);
+                    piece.pieceIcon.setTranslationY(.058f * blockSize / pinScale);
+                }
                 piece.piece.setPivotX(pivotX);
                 piece.piece.setPivotY(pivotY);
                 float ringScale = 0.745f * 1.45f * blockSize / (dp(27) * pinScale);

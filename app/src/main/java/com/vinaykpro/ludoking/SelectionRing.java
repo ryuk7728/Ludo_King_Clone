@@ -22,10 +22,15 @@ final class SelectionRing extends Drawable {
         float side = Math.min(bounds.width(), bounds.height());
         float r = side * 0.44f;
         float x = bounds.exactCenterX(), y = bounds.exactCenterY();
+        // A continuous dark backing keeps the gaps visible over a white track or bright yard.
+        paint.setColor(0xff23141a);
+        paint.setAlpha(Math.round(alpha * .72f));
+        paint.setStrokeWidth(side * .115f);
+        canvas.drawCircle(x, y, r, paint);
         for (int pass = 0; pass < 2; pass++) {
             paint.setColor(pass == 0 ? 0xff000000 : 0xffffffff);
-            paint.setAlpha(pass == 0 ? Math.round(alpha * 0.78f) : alpha);
-            paint.setStrokeWidth(side * (pass == 0 ? 0.115f : 0.084f));
+            paint.setAlpha(pass == 0 ? Math.round(alpha * 0.42f) : alpha);
+            paint.setStrokeWidth(side * (pass == 0 ? 0.134f : 0.09f));
             for (int angle = 0; angle < 7; angle++) {
                 canvas.drawArc(x - r, y - r, x + r, y + r, angle * (360f / 7), 19, false, paint);
             }

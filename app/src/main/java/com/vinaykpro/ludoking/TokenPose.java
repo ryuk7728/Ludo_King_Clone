@@ -10,23 +10,30 @@ final class TokenPose {
         this.scale = scale;
     }
 
-    TokenPose slot(int index, int count, float cell) {
-        if (count == 1) return this;
-        int columns = (int) Math.ceil(Math.sqrt(count));
-        int rows = (count + columns - 1) / columns;
-        int row = index / columns;
-        int inRow = Math.min(columns, count - row * columns);
-        float spacing = 0.745f * cell / columns;
-        return new TokenPose(x + (index % columns - (inRow - 1) / 2f) * spacing,
-                y + (row - (rows - 1) / 2f) * spacing, scale / columns);
+    // Stack across the direction of travel, including on start and star cells.
+    TokenPose place(int square, int index, int count, float cell) {
+        if (count < 2) return this;
+        boolean finished = square >= 52 && (square - 52) % 6 == 5;
+        boolean horizontal = square < 52
+                ? ((square + 2) % 26 < 7 || (square + 2) % 26 >= 20)
+                : (square < 58 || (square >= 64 && square < 70));
+        // A single compact line keeps all colored heads legible for common groups.
+        // Very crowded safe cells wrap to avoid reducing each head to just a few pixels.
+        int lines = finished ? 1 : (count + 3) / 4;
+        int width = (count + lines - 1) / lines;
+        int row = index / width;
+        int inRow = Math.min(width, count - row * width);
+        float factor = finished ? 1f / count : Math.min(.67f, 1.44f / width);
+        float spacing = finished ? .98f / count : .55f * factor;
+        float along = (index % width - (inRow - 1) * .5f) * spacing * cell;
+        float across = (row - (lines - 1) * .5f) * cell * .95f / lines;
+        return new TokenPose(x + (horizontal ? along : across),
+                y + (horizontal ? across : along), scale * factor);
     }
 
-    // Home triangles are widest across the lane. Keep completed pins in a single row.
-    TokenPose place(int square, int index, int count, float cell) {
-        if (square < 52 || (square - 52) % 6 != 5 || count < 2) return slot(index, count, cell);
-        float offset = (index - (count - 1) / 2f) * cell * .98f / count;
-        boolean horizontal = square == 57 || square == 69;
-        return new TokenPose(horizontal ? x + offset : x, horizontal ? y : y + offset, scale / count);
+    TokenPose linear(TokenPose end, float t) {
+        return new TokenPose(x + (end.x - x) * t, y + (end.y - y) * t,
+                scale + (end.scale - scale) * t);
     }
 
     TokenPose toward(TokenPose end, float progress, float cell, boolean jump) {
