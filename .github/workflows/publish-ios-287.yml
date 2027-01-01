@@ -1,0 +1,46 @@
+name: Publish verified Ludo iPhone preview
+on:
+  push:
+    branches: [publish-ios-287]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: iPhone-unsigned
+          run-id: 53141703881
+          github-token: ${{ github.token }}
+          path: device
+      - uses: actions/download-artifact@v4
+        with:
+          name: iPhone-17-gameplay
+          run-id: 53141703881
+          github-token: ${{ github.token }}
+          path: gameplay
+      - name: Check source, tests and exact file digests before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=ios-gameplay-ludo-287-r4
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" --jq .object.sha)" = 2dd0730bc27d286ca9796e493e05b060675539b4
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53141703881" --jq '.head_sha + "-" + .conclusion')" = 2dd0730bc27d286ca9796e493e05b060675539b4-success
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/164560734185" | jq -e '
+            .head_sha == "2dd0730bc27d286ca9796e493e05b060675539b4" and
+            ([.steps[] | select(.conclusion == "success" and (.name == "Run game and storage tests" or .name == "Run iPhone 17 UI tests"))] | length == 2)'
+          cp device/Ludo-unsigned.ipa Ludo-287-unsigned.ipa
+          echo '800fe54154477ebdd8c0a8e36baaee48792b31c66b6af5b510b843a025f69ef0  gameplay/iPhone-17-Gameplay.mp4' | sha256sum --check -
+          if ! command -v ffmpeg; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          bash .github/mix-287.sh gameplay/iPhone-17-Gameplay.mp4 Ludo-iPhone-287.mp4
+          echo '15bbe4d0857255822237475be6923df4321848a78e7755997eb2990053117c8b  Ludo-287-unsigned.ipa' > SHA256SUMS
+          sha256sum Ludo-iPhone-287.mp4 >> SHA256SUMS
+          sha256sum --check SHA256SUMS
+          gh release create "$tag" --verify-tag --prerelease --title "Ludo for iPhone · 287 (unsigned)" --notes-file .github/iphone-preview-287.md Ludo-287-unsigned.ipa Ludo-iPhone-287.mp4 SHA256SUMS
