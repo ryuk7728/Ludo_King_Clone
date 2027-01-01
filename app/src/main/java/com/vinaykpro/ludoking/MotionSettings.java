@@ -28,7 +28,12 @@ final class MotionSettings {
         return tokenMillis(250);
     }
 
+    // Scale the complete path once, including the final glide from the start to the yard.
+    int captureMillis(int squares) {
+        return tokenMillis(35 * squares + 510);
+    }
+
     int ringMillis() {
-        return Math.round(900 * 100f / ringPercent);
+        return Math.round(1000 * 100f / ringPercent);
     }
 }

@@ -158,7 +158,7 @@ public class AndroidPortTest {
     }
 
     @Test
-    public void sharedSquareBringsPlayablePinForwardUntilItMoves() throws Exception {
+    public void sharedSquareKeepsBothHeadsVisibleUntilDeparture() throws Exception {
         try (ActivityScenario<MainActivity> scenario = launchMatch(1, 4)) {
             waitFor(scenario, activity -> activity.d.canRoll());
             scenario.onActivity(activity -> {
@@ -173,15 +173,15 @@ public class AndroidPortTest {
                 MainActivity.Piece blue = activity.bp.get(0);
                 MainActivity.Piece green = activity.gp.get(0);
                 assertEquals(activity.bp.get(1).piece.getScaleX(), blue.piece.getScaleX(), .001f);
-                assertEquals(blue.piece.getScaleX() / 2, green.piece.getScaleX(), .001f);
-                assertTrue(blue.piece.getElevation() > green.piece.getElevation());
+                assertEquals(blue.piece.getScaleX() * .67f, green.piece.getScaleX(), .001f);
+                assertTrue(blue.piece.getElevation() < green.piece.getElevation());
                 assertEquals(View.VISIBLE, blue.readyToPick.getVisibility());
                 assertEquals(View.INVISIBLE, green.readyToPick.getVisibility());
             });
             // Let the compositor present the selection after the last rolling frame.
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             SystemClock.sleep(450);
-            captureBoard();
+            captureBoard("four");
             scenario.onActivity(activity -> activity.bp.get(0).piece.performClick());
             waitFor(scenario, activity -> activity.isDiceMovableExtraChance);
             scenario.onActivity(activity -> {
@@ -192,12 +192,12 @@ public class AndroidPortTest {
         }
     }
 
-    private void captureBoard() throws java.io.IOException {
+    private void captureBoard(String name) throws java.io.IOException {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         android.graphics.Bitmap screen = runner.getUiAutomation().takeScreenshot();
         if (screen == null) return;
         java.io.File dir = runner.getTargetContext().getExternalFilesDir(null);
-        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "four.png"))) {
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, name + ".png"))) {
             screen.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
         } finally {
             screen.recycle();
@@ -445,7 +445,7 @@ public class AndroidPortTest {
             scenario.onActivity(activity -> {
                 assertTrue(activity.motion.slide);
                 assertEquals(397, activity.motion.stepMillis());
-                assertEquals(1216, activity.motion.ringMillis());
+                assertEquals(1351, activity.motion.ringMillis());
             });
             rollAndPickBluePiece(scenario, 6);
             waitFor(scenario, activity -> activity.d.canRoll());
@@ -456,7 +456,7 @@ public class AndroidPortTest {
                 activity.boardLayoutDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
                         .performClick();
                 assertEquals(250, activity.motion.stepMillis());
-                assertEquals(900, activity.motion.ringMillis());
+                assertEquals(1000, activity.motion.ringMillis());
                 assertFalse(activity.motion.slide);
             });
         }
@@ -591,5 +591,107 @@ public class AndroidPortTest {
             SystemClock.sleep(30);
         } while (SystemClock.uptimeMillis() < deadline);
         fail("Timed out waiting for the match");
+    }
+
+    @Test
+    public void liveReturnsAndStacks() throws Exception {
+        org.junit.Assume.assumeTrue("Record on the animation-enabled pass",
+                "true".equals(InstrumentationRegistry.getArguments().getString("motion")));
+        assertTrue(android.animation.ValueAnimator.areAnimatorsEnabled());
+        StringBuilder samples = new StringBuilder("ms,distance,alive,canRoll,x,y,angle,blueX,blueY,greenScale\n");
+        AtomicInteger distance = new AtomicInteger();
+        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 4)) {
+            waitFor(scenario, a -> a.d.canRoll());
+            scenario.onActivity(a -> {
+                MainActivity.Piece red = a.rp.get(0), blue = a.bp.get(0);
+                a.ludoBoard.getViewTreeObserver().addOnPreDrawListener(() -> {
+                    samples.append(SystemClock.uptimeMillis()).append(',').append(distance.get())
+                            .append(',').append(red.isAlive).append(',').append(a.d.canRoll())
+                            .append(',').append(red.piece.getTranslationX())
+                            .append(',').append(red.piece.getTranslationY())
+                            .append(',').append(blue.readyToPick.getRotation())
+                            .append(',').append(blue.piece.getTranslationX())
+                            .append(',').append(blue.piece.getTranslationY())
+                            .append(',').append(a.gp.get(0).piece.getScaleX()).append('\n');
+                    return true;
+                });
+            });
+            for (int n : new int[]{6, 17, 19, 33, 35}) {
+                scenario.onActivity(a -> {
+                    distance.set(n);
+                    int hit = (a.rp.get(0).startPosition + n) % 52;
+                    putOnSquare(a.rp.get(0), hit, n);
+                    putOnSquare(a.bp.get(0), (hit + 51) % 52, (hit + 25) % 52);
+                    a.placePieces();
+                });
+                SystemClock.sleep(350);
+                roll(scenario, 1);
+                waitFor(scenario, a -> !a.rp.get(0).isAlive);
+                scenario.onActivity(a -> assertFalse(a.d.canRoll()));
+                waitFor(scenario, a -> a.d.canRoll());
+                scenario.onActivity(a -> {
+                    MainActivity.Piece red = a.rp.get(0);
+                    assertEquals(red.defX, red.piece.getTranslationX(), .01f);
+                    assertEquals(red.defY, red.piece.getTranslationY(), .01f);
+                    assertTrue(a.isDiceMovableExtraChance);
+                    assertEquals("blue", a.currentPlayerColor);
+                });
+                SystemClock.sleep(260);
+            }
+            scenario.onActivity(a -> {
+                distance.set(0);
+                putOnSquare(a.bp.get(0), 26, 0);
+                putOnSquare(a.gp.get(0), 26, 26);
+                putOnSquare(a.gp.get(1), 0, 0);
+                putOnSquare(a.rp.get(1), 0, 13);
+                putOnSquare(a.yp.get(1), 0, 39);
+                putOnSquare(a.rp.get(2), 39, 0);
+                putOnSquare(a.gp.get(2), 39, 39);
+                putOnSquare(a.yp.get(2), 39, 26);
+                putOnSquare(a.yp.get(3), 58, 51);
+                putOnSquare(a.gp.get(3), 13, 13);
+                a.placePieces();
+                assertTrue(a.gp.get(3).piece.getElevation() > a.yp.get(3).piece.getElevation());
+                assertFalse(a.gp.get(0).piece.isClickable());
+            });
+            SystemClock.sleep(400);
+            captureBoard("stacks");
+            roll(scenario, 6);
+            waitFor(scenario, a -> a.bp.get(0).isClickable);
+            SystemClock.sleep(1300);
+            captureBoard("selected");
+            scenario.onActivity(a -> tapToken(a, a.bp.get(0).piece));
+            waitFor(scenario, a -> a.bp.get(0).numberOfSteps == 6 && a.d.canRoll());
+            SystemClock.sleep(350);
+            captureBoard("landed");
+        } finally {
+            Context app = ApplicationProvider.getApplicationContext();
+            try (java.io.FileWriter out = new java.io.FileWriter(
+                    new java.io.File(app.getExternalFilesDir(null), "motion.csv"))) {
+                out.write(samples.toString());
+            }
+        }
+    }
+
+    @Test
+    public void pauseDuringCaptureSettlesBothPiecesOnce() {
+        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 2)) {
+            waitFor(scenario, a -> a.d.canRoll());
+            scenario.onActivity(a -> {
+                putOnSquare(a.bp.get(0), 29, 3);
+                putOnSquare(a.gp.get(0), 30, 30);
+                a.placePieces();
+            });
+            roll(scenario, 1);
+            waitFor(scenario, a -> !a.gp.get(0).isAlive);
+            scenario.recreate();
+            waitFor(scenario, a -> a.d.canRoll());
+            scenario.onActivity(a -> {
+                assertEquals("blue", a.currentPlayerColor);
+                assertEquals(30, a.bp.get(0).currBlock);
+                assertEquals(-1, a.gp.get(0).currBlock);
+                assertTrue(a.isDiceMovableExtraChance);
+            });
+        }
     }
 }

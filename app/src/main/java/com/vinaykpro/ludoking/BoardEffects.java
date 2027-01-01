@@ -12,19 +12,48 @@ import android.view.animation.LinearInterpolator;
 final class BoardEffects {
     private BoardEffects() {}
 
+    // This overlay rotates with the board image. Its yard colors follow the unrotated art.
+    static final class YardSpots extends Drawable {
+        private static final int[] COLORS = {0xff01a147, 0xffffe01b, 0xffec1d27, 0xff29b6f6};
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        @Override public void draw(Canvas canvas) {
+            float cell = getBounds().width() / 15f;
+            for (int corner = 0; corner < 4; corner++) {
+                paint.setColor(COLORS[corner]);
+                for (int i = 0; i < 4; i++) {
+                    canvas.drawCircle((2 + 9 * (corner % 2) + 2 * (i % 2)) * cell,
+                            (2 + 9 * (corner / 2) + 2 * (i / 2)) * cell, .535f * cell, paint);
+                }
+            }
+        }
+
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(ColorFilter filter) { }
+    }
+
     static final class Foot extends Drawable {
+        private final int color;
+
+        Foot(String player) {
+            // Preserve the warmer cast of the red and yellow yards under the translucent rim.
+            color = "red".equals(player) ? 0xf0802c23
+                    : "yellow".equals(player) ? 0xf06f2a22 : 0xe45f1f32;
+        }
+
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         @Override public void draw(Canvas canvas) {
             float x = getBounds().exactCenterX(), y = getBounds().exactCenterY();
             float side = Math.min(getBounds().width(), getBounds().height());
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(side * .17f);
-            paint.setColor(0x30000000);
-            canvas.drawCircle(x, y, side * .344f, paint);
-            paint.setStrokeWidth(side * .11f);
-            paint.setColor(0xda651327);
-            canvas.drawCircle(x, y, side * .344f, paint);
+            paint.setStrokeWidth(side * .116f);
+            paint.setColor(0x20000000);
+            canvas.drawCircle(x, y, side * .323f, paint);
+            paint.setStrokeWidth(side * .09f);
+            paint.setColor(color);
+            canvas.drawCircle(x, y, side * .323f, paint);
         }
 
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
