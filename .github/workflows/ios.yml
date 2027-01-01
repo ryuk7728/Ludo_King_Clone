@@ -170,7 +170,7 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.ryuk7728.tableludo
           test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon
           test -s "$app/Assets.car"
-          lipo -verify_arch arm64 "$app/LudoApp"
+          lipo "$app/LudoApp" -verify_arch arm64
           ditto -c -k --keepParent Payload "$RUNNER_TEMP/Ludo-unsigned.ipa"
           cd "$RUNNER_TEMP"
           shasum -a 256 Ludo-unsigned.ipa > SHA256SUMS
