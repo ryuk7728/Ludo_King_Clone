@@ -1,5 +1,5 @@
 set -euo pipefail
-package=com.vinaykpro.ludoking
+package=com.vinaykpro.ludoking.table284
 mkdir -p results
 adb install -t app/build/outputs/apk/debug/app-debug.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
