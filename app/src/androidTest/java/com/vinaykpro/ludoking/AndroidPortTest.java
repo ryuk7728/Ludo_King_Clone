@@ -235,9 +235,9 @@ public class AndroidPortTest {
 
     @Test
     public void crowdingAudit() throws Exception {
-        String[] names = {"star", "diagonal", "badge", "three", "front"};
-        int[][] starts = {{48,48,13,5}, {0,52,34,18}, {26,27,13,5}, {13,20,31,48}, {48,47,34,35}};
-        int[] slots = {0,0,1,0,0};
+        String[] names = {"star", "diagonal", "badge", "three", "front", "onStar"};
+        int[][] starts = {{48,48,13,5}, {0,52,34,18}, {26,27,13,5}, {13,20,31,48}, {48,47,34,35}, {47,47,13,5}};
+        int[] slots = {0,0,1,0,0,0};
         int wrong = 0;
         for (int idx=0;idx<names.length;idx++) {
             final int row = idx;
@@ -263,14 +263,14 @@ public class AndroidPortTest {
                 roll(scenario, 1);
                 assertTrue(active.await(15, java.util.concurrent.TimeUnit.SECONDS));
                 SystemClock.sleep(410);
-                captureBoard(names[row]);
+                captureWindow(board.get(), names[row]);
                 SystemClock.sleep(220);
-                captureBoard(names[row]+"B");
+                captureWindow(board.get(), names[row]+"B");
                 MainActivity match = board.get();
                 InstrumentationRegistry.getInstrumentation().runOnMainSync(
                     () -> tapToken(match, match.bp.get(slots[row]).piece));
                 SystemClock.sleep(1250);
-                captureBoard(names[row]+"End");
+                captureWindow(board.get(), names[row]+"End");
                 boolean moved = false;
                 for(int i=0;i<4;i++){
                     if (match.bp.get(i).numberOfSteps==starts[row][i]+1) {
@@ -282,6 +282,28 @@ public class AndroidPortTest {
             }
         }
         assertEquals(0,wrong);
+    }
+
+    private void captureWindow(MainActivity game, String name) throws Exception {
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        android.view.Window window = game.getWindow();
+        View decor = window.getDecorView();
+        android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(
+                decor.getWidth(), decor.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        AtomicInteger status = new AtomicInteger(-1);
+        runner.runOnMainSync(() -> android.view.PixelCopy.request(window, pixels, result -> {
+            status.set(result);
+            done.countDown();
+        }, new android.os.Handler(android.os.Looper.getMainLooper())));
+        assertTrue(done.await(15, java.util.concurrent.TimeUnit.SECONDS));
+        assertEquals(android.view.PixelCopy.SUCCESS, status.get());
+        java.io.File dir = game.getExternalFilesDir(null);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, name + ".png"))) {
+            pixels.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        } finally {
+            pixels.recycle();
+        }
     }
 
     private void captureBoard(String name) throws java.io.IOException {
