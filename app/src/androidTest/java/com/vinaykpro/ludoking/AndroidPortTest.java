@@ -233,6 +233,58 @@ public class AndroidPortTest {
         }
     }
 
+    @Test
+    public void crowdingAudit() throws Exception {
+        String[] names = {"near", "column", "pairs", "trio", "bend", "mixed", "crowd", "line"};
+        int[][] starts = {{48,47,34,35}, {29,28,27,26}, {26,26,27,27}, {26,26,26,27}, {24,25,26,27}, {13,14,26,27}, {26,26,27,28}, {16,15,14,13}};
+        int[] slots = {1,1,0,3,2,0,0,2};
+        int wrong = 0;
+        for (int idx=0;idx<names.length;idx++) {
+            final int row = idx;
+            try (ActivityScenario<MainActivity> scenario = launchMatch(1, 4)) {
+                waitFor(scenario, a -> a.d.canRoll());
+                AtomicReference<MainActivity> board = new AtomicReference<>();
+                java.util.concurrent.CountDownLatch active = new java.util.concurrent.CountDownLatch(1);
+                scenario.onActivity(a -> {
+                    board.set(a);
+                    for(int i=0;i<4;i++) putOnSquare(a.bp.get(i),(starts[row][i]+26)%52,starts[row][i]);
+                    if(row==5){
+                        putOnSquare(a.gp.get(0),39,39);
+                        putOnSquare(a.yp.get(0),39,26);
+                        putOnSquare(a.rp.get(0),0,13);
+                        putOnSquare(a.yp.get(1),0,39);
+                    }
+                    if(row==6)for(int i=0;i<4;i++)putOnSquare(a.rp.get(i),0,13);
+                    a.placePieces();
+                    a.ludoBoard.getViewTreeObserver().addOnPreDrawListener(() -> {
+                        if (a.bp.get(3).isClickable) active.countDown();
+                        return true;
+                    });
+                });
+                roll(scenario, 2);
+                assertTrue(active.await(15, java.util.concurrent.TimeUnit.SECONDS));
+                SystemClock.sleep(410);
+                captureBoard(names[row]);
+                SystemClock.sleep(220);
+                captureBoard(names[row]+"B");
+                MainActivity match = board.get();
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(
+                    () -> tapToken(match, match.bp.get(slots[row]).piece));
+                SystemClock.sleep(1250);
+                captureBoard(names[row]+"End");
+                boolean moved = false;
+                for(int i=0;i<4;i++){
+                    if (match.bp.get(i).numberOfSteps==starts[row][i]+2) {
+                        if(starts[row][i]==starts[row][slots[row]]) moved=true;
+                        System.out.println("DENSE_TAP "+names[row]+" wanted "+slots[row]+" moved "+i);
+                    }
+                }
+                if(!moved)wrong++;
+            }
+        }
+        assertEquals(0,wrong);
+    }
+
     private void captureBoard(String name) throws java.io.IOException {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         android.graphics.Bitmap screen = runner.getUiAutomation().takeScreenshot();
