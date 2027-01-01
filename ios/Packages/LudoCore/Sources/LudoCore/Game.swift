@@ -55,17 +55,16 @@ public struct MatchSetup: Codable, Equatable, Sendable {
 #if DEBUG
 extension Game {
     public static func denseMatch(_ index: Int) -> Game {
-        let cases = [[48, 47, 34, 35], [29, 28, 27, 26], [26, 26, 27, 27], [26, 26, 26, 27], [24, 25, 26, 27], [13, 14, 26, 27], [26, 26, 27, 28], [16, 15, 14, 13]]
+        let cases = [[48, 48, 13, 5], [0, 52, 34, 18], [26, 27, 13, 5], [13, 20, 31, 48], [48, 47, 34, 35]]
         var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))
         for (slot, step) in cases[index].enumerated() { game.tokens[slot].position = .moving(step) }
-        if index == 5 {
+        if index == 3 {
             game.tokens[8].position = .moving(39)
             game.tokens[12].position = .moving(26)
-            game.tokens[4].position = .moving(13)
-            game.tokens[13].position = .moving(39)
+
         }
-        if index == 6 {
-            for i in 4...7 { game.tokens[i].position = .moving(13) }
+        if index == 2 {
+            game.tokens[8].position = .moving(0)
         }
         return game
     }

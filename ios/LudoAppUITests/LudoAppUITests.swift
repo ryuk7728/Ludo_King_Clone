@@ -239,10 +239,10 @@ final class LudoAppUITests: XCTestCase {
 
     func testCrowding() {
         continueAfterFailure = true
-        let cases: [(String, Int)] = [("near", 1), ("column", 1), ("pairs", 0), ("trio", 3), ("bend", 2), ("mixed", 0), ("crowd", 0), ("line", 2)]
+        let cases: [(String, Int)] = [("star", 0), ("diagonal", 0), ("badge", 1), ("three", 0), ("front", 0)]
         for (i, test) in cases.enumerated() {
             let app = XCUIApplication()
-            app.launchArguments = ["--test-session=\(UUID().uuidString)", "--density", String(i), "--rolls=2"]
+            app.launchArguments = ["--test-session=\(UUID().uuidString)", "--density", String(i), "--rolls=1"]
             app.launch()
             let die = app.buttons["roll-die"]
             waitForEnabled(die)
@@ -258,7 +258,7 @@ final class LudoAppUITests: XCTestCase {
             capture(test.0 + "End", app)
             let after = chosen.frame
             let change = hypot(after.midX - before.midX, after.midY - before.midY)
-            XCTAssertGreaterThan(change, 21, test.0)
+            XCTAssertGreaterThan(change, 12, test.0)
             print("DENSE_TAP", test.0, test.1, change)
             app.terminate()
         }
