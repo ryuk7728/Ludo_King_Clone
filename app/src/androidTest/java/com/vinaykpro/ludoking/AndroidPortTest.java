@@ -192,6 +192,47 @@ public class AndroidPortTest {
         }
     }
 
+    @Test
+    public void adjacentChoicesAndSharedStartStayTappable() throws Exception {
+        for (boolean stacked : new boolean[]{false, true}) {
+            try (ActivityScenario<MainActivity> scenario = launchMatch(1, 2)) {
+                waitFor(scenario, a -> a.d.canRoll());
+                scenario.onActivity(a -> {
+                    a.switchPlayers();
+                    assertEquals("green", a.currentPlayerColor);
+                    putOnSquare(a.bp.get(0), 26, 0);
+                    putOnSquare(a.bp.get(1), 26, 0);
+                    int[] squares = {1, 0, stacked ? 0 : 6, 7};
+                    for (int i = 0; i < squares.length; i++) putOnSquare(a.gp.get(i), squares[i], squares[i]);
+                    a.placePieces();
+                });
+                if (stacked) {
+                    SystemClock.sleep(350);
+                    captureBoard("pair");
+                }
+                roll(scenario, 2);
+                waitFor(scenario, a -> a.gp.get(3).isClickable);
+                SystemClock.sleep(350);
+                captureBoard(stacked ? "pairSelected" : "neighbors");
+                scenario.onActivity(a -> {
+                    MainActivity.Piece lower = a.gp.get(0), upper = a.gp.get(1);
+                    assertTrue(lower.piece.getElevation() > upper.piece.getElevation());
+                    assertEquals(View.VISIBLE, lower.readyToPick.getVisibility());
+                    assertEquals(View.VISIBLE, upper.readyToPick.getVisibility());
+                    assertEquals(stacked ? View.INVISIBLE : View.VISIBLE, a.gp.get(2).readyToPick.getVisibility());
+                    float ring = lower.readyToPick.getWidth() * lower.readyToPick.getScaleX() * lower.piece.getScaleX();
+                    assertTrue(ring > .87f * a.blockSize && ring < .93f * a.blockSize);
+                    tapToken(a, stacked ? lower.piece : upper.piece);
+                });
+                waitFor(scenario, a -> a.d.canRoll() && a.currentPlayerColor.equals("blue"));
+                scenario.onActivity(a -> {
+                    assertEquals(stacked ? 0 : 2, a.gp.get(1).currBlock);
+                    assertEquals(stacked ? 3 : 1, a.gp.get(0).currBlock);
+                });
+            }
+        }
+    }
+
     private void captureBoard(String name) throws java.io.IOException {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         android.graphics.Bitmap screen = runner.getUiAutomation().takeScreenshot();
@@ -502,8 +543,8 @@ public class AndroidPortTest {
     private void tapAt(MainActivity activity, View token, float fraction) {
         int[] location = new int[2];
         token.getLocationInWindow(location);
-        float x = location[0] + token.getWidth() * fraction;
-        float y = location[1] + token.getHeight() / 2f;
+        float x = location[0] + token.getWidth() * token.getScaleX() * fraction;
+        float y = location[1] + token.getHeight() * token.getScaleY() / 2f;
         long time = SystemClock.uptimeMillis();
         MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0);
         MotionEvent up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, y, 0);

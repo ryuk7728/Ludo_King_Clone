@@ -3,6 +3,14 @@ package com.vinaykpro.ludoking;
 /** Translation of a pin with its pivot at the foot, and scale relative to the layout. */
 final class TokenPose {
     final float x, y, scale;
+    // Leave a gap between the outer strokes even when the dash ends line up.
+    static final float NEIGHBOR_SCALE = .84f;
+
+    static float depth(int row, boolean selected, boolean hasSelection, int index) {
+        // The badge and slot offsets together stay below one screen row.
+        float layer = hasSelection ? 100 + row + (selected ? 0 : .64f) : row + 1;
+        return layer + index * .02f;
+    }
 
     TokenPose(float x, float y, float scale) {
         this.x = x;

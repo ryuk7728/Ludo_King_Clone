@@ -4,6 +4,15 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TokenPoseTest {
+    @Test public void neighboringChoicesNeverCrossOrHideTheLowerHead() {
+        float outer = .745f * 1.45f * TokenPose.NEIGHBOR_SCALE * (.88f + .134f);
+        assertTrue(outer < .93f);
+        for (int row = 0; row < 14; row++) {
+            assertTrue(TokenPose.depth(row, false, true, 15)
+                    < TokenPose.depth(row + 1, true, true, 0));
+        }
+    }
+
     @Test public void stepsStartAndEndExactlyAtTheirSlots() {
         TokenPose a = new TokenPose(0, 0, 1);
         TokenPose b = new TokenPose(100, 0, 1);
