@@ -1,7 +1,7 @@
 name: Android device checks
 on:
   push:
-    branches: [android-17-port]
+    branches: [android-287-apk]
 permissions:
   contents: read
 jobs:
