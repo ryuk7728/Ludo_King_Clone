@@ -40,9 +40,10 @@ struct PlayBoard: View {
                 let movement = motion?.id == token.id ? motion : nil
                 let point = Board.point(for: token)
                 let cluster = groups[point] ?? [token]
-                let still = PinPose(point: point, turns: turns,
-                                    index: cluster.firstIndex(of: token) ?? 0, count: cluster.count)
                 let selectable = acceptingMoves && legal.contains(token.id)
+                let still = selectable ? PinPose(point: point, turns: turns)
+                    : PinPose(point: point, turns: turns, index: cluster.firstIndex(of: token) ?? 0,
+                              count: cluster.count)
                 TimelineView(.animation(paused: movement == nil)) { _ in
                     pin(token, pose: movement?.pose ?? still, cell: cell, selectable: selectable)
                 }

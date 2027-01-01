@@ -240,6 +240,7 @@ final class LudoAppUITests: XCTestCase {
         let app = launch(rolls: "6,4", recording: true)
         app.buttons["new-match"].tap()
         app.buttons["setup-next"].tap()
+        app.buttons["4"].tap()
         app.buttons["start-match"].tap()
         XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 25))
         let die = app.buttons["roll-die"]
@@ -260,7 +261,26 @@ final class LudoAppUITests: XCTestCase {
         markVideo("normal-end")
 
         app.terminate()
-        let finalTurn = launch(rolls: "1", nearFinish: true, recording: true)
+        let middle = launch(rolls: "3,5", recording: true, fixture: "--capture-demo")
+        let middleDie = middle.buttons["roll-die"]
+        let attacker = middle.buttons["board-token-3-0"]
+        waitForEnabled(middleDie)
+        markVideo("capture-start")
+        Thread.sleep(forTimeInterval: 0.7)
+        middleDie.tap()
+        waitForEnabled(attacker)
+        Thread.sleep(forTimeInterval: 1)
+        attacker.tap()
+        waitForEnabled(middleDie)
+        waitForValue("In yard", on: middle.buttons["board-token-0-0"])
+        middleDie.tap()
+        waitForEnabled(attacker)
+        attacker.tap()
+        waitForValue("Player 2", on: middleDie)
+        Thread.sleep(forTimeInterval: 1)
+        markVideo("capture-end")
+        middle.terminate()
+        let finalTurn = launch(rolls: "1", recording: true, fixture: "--rank-demo")
         let finalDie = finalTurn.buttons["roll-die"]
         XCTAssertTrue(finalDie.waitForExistence(timeout: 25))
         waitForEnabled(finalDie)
@@ -272,9 +292,10 @@ final class LudoAppUITests: XCTestCase {
         markVideo("win-end")
     }
 
-    private func launch(rolls: String, nearFinish: Bool = false, recording: Bool = false) -> XCUIApplication {
+    private func launch(rolls: String, nearFinish: Bool = false, recording: Bool = false, fixture: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--test-session=\(UUID().uuidString)", "--rolls=\(rolls)"]
+        if let fixture { app.launchArguments.append(fixture) }
         if recording { app.launchArguments.append("--record-demo-audio") }
         if nearFinish { app.launchArguments.append("--near-finish") }
         app.launch()

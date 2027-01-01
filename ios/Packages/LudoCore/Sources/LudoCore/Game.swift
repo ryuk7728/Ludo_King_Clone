@@ -54,6 +54,27 @@ public struct MatchSetup: Codable, Equatable, Sendable {
 
 #if DEBUG
 extension Game {
+    /// Blue shares its start with green and can capture red in three steps.
+    public static func captureTestMatch() -> Game {
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))
+        game.tokens[0].position = .moving(0)
+        game.tokens[1].position = .moving(6)
+        game.tokens[4].position = .moving(42)
+        game.tokens[8].position = .moving(26)
+        game.tokens[12].position = .moving(10)
+        return game
+    }
+
+    public static func rankedTestMatch() -> Game {
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))
+        for index in 8..<16 { game.tokens[index].position = .home }
+        game.standings = [.gold, .jade]
+        for index in 0..<3 { game.tokens[index].position = .home }
+        game.tokens[3].position = .moving(55)
+        game.tokens[4].position = .moving(31)
+        return game
+    }
+
     public static func finishingTestMatch() -> Game {
         var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic, firstSeat: .indigo))
         for index in 0..<3 { game.tokens[index].position = .home }

@@ -41,7 +41,7 @@ let cues = cueLog.split(separator: "\n").compactMap { line -> (Double, String)? 
 }
 var included: Set<String> = []
 var insertAt = CMTime.zero
-for section in ["normal", "win"] {
+for section in ["normal", "capture", "win"] {
     guard let start = markers["\(section)-start"], let end = markers["\(section)-end"],
           start >= 0, end > start, end <= recordingDuration + 0.5 else {
         throw ClipError("The recording is missing the \(section) gameplay segment.")
@@ -73,7 +73,7 @@ for section in ["normal", "win"] {
     }
     insertAt = CMTimeAdd(insertAt, range.duration)
 }
-guard included.isSuperset(of: ["dice", "step", "home", "victory"]) else {
+guard included.isSuperset(of: ["dice", "step", "capture", "safe", "home", "victory"]) else {
     throw ClipError("The demo is missing an expected roll, movement, or victory sound.")
 }
 guard let export = AVAssetExportSession(asset: combined, presetName: AVAssetExportPreset1920x1080) else {

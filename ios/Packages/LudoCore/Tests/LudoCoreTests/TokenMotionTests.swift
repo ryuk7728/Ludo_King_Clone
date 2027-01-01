@@ -11,7 +11,7 @@ struct TokenMotionTests {
             game.tokens[0].position = progress == Board.finish ? .home : .moving(progress)
             let end = PinPose(token: game.tokens[0], game: game)
             let step = TokenStep(start: start, end: end, entering: progress == 0)
-            #expect(step.duration == (progress == 0 ? 0.25 : 0.25))
+            #expect(step.duration == 0.25)
             #expect(step.pose(elapsed: 0) == start)
             var last = start
             for tick in 1...12 {
@@ -106,6 +106,32 @@ struct TokenMotionTests {
         #expect(pins.allSatisfy { $0.y == 8.5 && $0.size == 0.745 / 4 })
         #expect(pins.first!.x < 7.2 && pins.last!.x > 7.8)
     }
+
+    #if DEBUG
+    @Test func selectedPinComesForwardBeforeCapture() {
+        var game = Game.captureTestMatch()
+        #expect(game.isValidSnapshot)
+        let blue = game.tokens[0], green = game.tokens[8]
+        let small = PinPose(token: blue, game: game)
+        #expect(small.size == 0.745 / 2)
+        #expect(game.roll(3) == .choose)
+        let front = PinPose(token: blue, game: game)
+        #expect(front == PinPose(point: Board.point(for: blue), turns: 0))
+        #expect(PinPose(token: green, game: game).size == small.size)
+        #expect(game.move(blue.id) == .moved(captured: true, reachedHome: false))
+        #expect(game.tokens[4].position == .yard)
+        #expect(game.roll(5) == .choose)
+        #expect(game.move(blue.id) == .moved(captured: false, reachedHome: false))
+        #expect(Board.trackIndex(for: game.tokens[0]) == 47)
+        #expect(Board.safeSquares.contains(47))
+        #expect(game.turn == .coral)
+        var last = Game.rankedTestMatch()
+        #expect(last.isValidSnapshot)
+        #expect(last.roll(1) == .finished)
+        #expect(last.standings == [.gold, .jade, .indigo, .coral])
+        #expect(last.isValidSnapshot)
+    }
+    #endif
 
     @Test func invalidSpeedsAreSafe() {
         #expect(MotionPreferences(tokenSpeed: -1).tokenSpeed == 0.5)

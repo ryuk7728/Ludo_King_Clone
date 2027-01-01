@@ -33,6 +33,12 @@ public struct PinPose: Equatable, Sendable {
 
     public init(token: Token, game: Game) {
         let point = Board.point(for: token)
+        // A selectable pin comes forward at the center of its square.
+        // Use this same pose for the first frame after the tap.
+        if game.legalMoves.contains(token) {
+            self.init(point: point, turns: 3 - game.setup.firstSeat.rawValue)
+            return
+        }
         let active = game.playingSeats
         let group = game.tokens.filter { active.contains($0.seat) && Board.point(for: $0) == point }
         self.init(point: point, turns: 3 - game.setup.firstSeat.rawValue,

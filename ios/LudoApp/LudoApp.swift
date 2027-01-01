@@ -133,8 +133,10 @@ final class GameSession {
             self.error = "The saved match couldn’t be opened. You can start a new game."
         }
         #if DEBUG
-        if directory != support, args.contains("--near-finish"), game == nil {
-            start(Game.finishingTestMatch())
+        if directory != support, game == nil {
+            if args.contains("--near-finish") { start(Game.finishingTestMatch()) }
+            else if args.contains("--capture-demo") { start(Game.captureTestMatch()) }
+            else if args.contains("--rank-demo") { start(Game.rankedTestMatch()) }
         }
         #endif
     }
