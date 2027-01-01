@@ -12,7 +12,7 @@ The lower-left menu opens the layout editor. It moves the board, labels and tray
 
 ## Verify a build
 
-To compare resources with an Android checkout, run the following from this branch. The check compares SHA-256 digests and excludes the separate Table Ludo app icon.
+To compare resources with an Android checkout, run the following from this branch. The check compares SHA-256 digests and excludes the launcher icon, which uses the Android foreground resized to an opaque 1024 × 1024 square for iOS.
 
 ```sh
 python3 ios/Tools/VerifyResources.py ../Ludo_King_Clone

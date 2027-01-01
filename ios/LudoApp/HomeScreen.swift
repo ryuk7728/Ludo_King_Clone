@@ -54,7 +54,7 @@ struct HomeScreen: View {
         VStack(spacing: 3) {
             Image("match-board").resizable().scaledToFit().frame(width: 100, height: 100)
                 .clipShape(RoundedRectangle(cornerRadius: 12)).rotationEffect(.degrees(-8))
-            Text("TABLE LUDO").font(.game(42)).foregroundStyle(.yellow).shadow(color: .black, radius: 3, y: 3)
+            Text("Ludo").font(.game(42)).foregroundStyle(.yellow).shadow(color: .black, radius: 3, y: 3)
         }.accessibilityElement(children: .combine)
     }
 
@@ -93,7 +93,7 @@ struct HomeScreen: View {
                         .accessibilityIdentifier("resume-match")
                 }
                 Spacer(minLength: 0)
-                Text("TABLE LUDO").font(.game(15)).shadow(color: .black, radius: 2, y: 1)
+                Text("Ludo").font(.game(15)).shadow(color: .black, radius: 2, y: 1)
             }.frame(width: width, height: proxy.size.height).frame(maxWidth: .infinity)
         }
     }

@@ -18,7 +18,7 @@ def verify(checkout):
     errors, checked = [], 0
     for manifest in sorted(catalog.glob("*/Contents.json")):
         if manifest.parent.suffix == ".appiconset":
-            continue  # Table Ludo has its own iOS app icon.
+            continue  # The Android adaptive icon is cropped and resized for iOS.
         info = json.loads(manifest.read_text())
         for entry in info.get("images", []) + info.get("data", []):
             if "filename" not in entry:

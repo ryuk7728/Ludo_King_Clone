@@ -187,6 +187,7 @@ final class LudoAppUITests: XCTestCase {
         app.buttons["Avatar 3"].tap()
         app.buttons["save-profile"].tap()
         capture("home", app)
+        XCTAssertTrue(app.staticTexts["Ludo"].exists)
         app.buttons["settings"].tap()
         capture("settings", app)
         let sound = app.buttons["toggle-sound"]
