@@ -30,7 +30,7 @@ public class MotionSettingsTest {
         for (int i = 0; i < squares.length; i++)
             assertEquals(reference[i], m.captureMillis(squares[i]), 34);
         for (int i = 0; i < 52; i++) {
-            assertEquals(510 + 35 * i, m.captureMillis(i));
+            assertEquals(530 + 34 * i, m.captureMillis(i));
             assertEquals(m.captureMillis(i) * 2,
                     new MotionSettings(50, 200, true).captureMillis(i));
         }

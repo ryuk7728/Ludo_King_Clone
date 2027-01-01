@@ -388,7 +388,7 @@ public class MainActivity extends AppCompatActivity {
             piece.animate().cancel();
             TokenPose yard = new TokenPose(defX, defY, pinScale);
             int duration = motion.captureMillis(distance);
-            int track = motion.tokenMillis(distance * 35);
+            int track = motion.reverseTrackMillis(distance);
             long began = SystemClock.uptimeMillis();
             if (settlingTurn || !animationsEnabled()) {
                 applyPose(yard);
