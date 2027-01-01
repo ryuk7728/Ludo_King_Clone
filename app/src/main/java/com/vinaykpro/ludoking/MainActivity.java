@@ -298,9 +298,12 @@ public class MainActivity extends AppCompatActivity {
             deadline = SystemClock.uptimeMillis();
             int roll = currentPlayerDice;
             currentPlayerDice = -1;
+            // Clearing the rings repacks the stack. Preserve the exact tapped pose for frame one.
+            TokenPose tapped = new TokenPose(piece.getTranslationX(), piece.getTranslationY(), piece.getScaleX());
             for (Piece candidate : getPiecesByColor(colour)) {
                 candidate.inactiveState();
             }
+            applyPose(tapped);
             if (isAlive) {
                 diceValue = roll;
                 move(roll);
@@ -422,6 +425,7 @@ public class MainActivity extends AppCompatActivity {
         void activeState()
         {
             isClickable = true;
+            if (isAlive) checkAdjustments(currBlock);
             piece.setElevation(100);
             rotateAnimator.setDuration(motion.ringMillis());
             if (animationsEnabled()) rotateAnimator.start();
@@ -850,7 +854,8 @@ public class MainActivity extends AppCompatActivity {
     private void arrange(int square, List<Piece> group) {
         for (int i = 0; i < group.size(); i++) {
             Piece token = group.get(i);
-            token.applyPose(squarePose(square).place(square, i, group.size(), blockSize));
+            TokenPose center = squarePose(square);
+            token.applyPose(token.isClickable ? center : center.place(square, i, group.size(), blockSize));
             token.updateElevation();
             token.piece.setElevation((token.isClickable ? 100 : token.piece.getElevation()) + i * 0.05f);
         }

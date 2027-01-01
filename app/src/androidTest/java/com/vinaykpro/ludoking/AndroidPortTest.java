@@ -158,6 +158,50 @@ public class AndroidPortTest {
     }
 
     @Test
+    public void sharedSquareBringsPlayablePinForwardUntilItMoves() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 4)) {
+            waitFor(scenario, activity -> activity.d.canRoll());
+            scenario.onActivity(activity -> {
+                putOnSquare(activity.bp.get(0), 26, 0);
+                putOnSquare(activity.gp.get(0), 26, 26);
+            });
+            scenario.recreate();
+            waitFor(scenario, activity -> activity.d.canRoll());
+            roll(scenario, 6);
+            waitFor(scenario, activity -> activity.bp.get(0).isClickable);
+            scenario.onActivity(activity -> {
+                MainActivity.Piece blue = activity.bp.get(0);
+                MainActivity.Piece green = activity.gp.get(0);
+                assertEquals(activity.bp.get(1).piece.getScaleX(), blue.piece.getScaleX(), .001f);
+                assertEquals(blue.piece.getScaleX() / 2, green.piece.getScaleX(), .001f);
+                assertTrue(blue.piece.getElevation() > green.piece.getElevation());
+                assertEquals(View.VISIBLE, blue.readyToPick.getVisibility());
+                assertEquals(View.INVISIBLE, green.readyToPick.getVisibility());
+            });
+            captureBoard();
+            scenario.onActivity(activity -> activity.bp.get(0).piece.performClick());
+            waitFor(scenario, activity -> activity.isDiceMovableExtraChance);
+            scenario.onActivity(activity -> {
+                assertEquals(32, activity.bp.get(0).currBlock);
+                assertEquals(26, activity.gp.get(0).currBlock);
+                assertEquals(activity.bp.get(0).piece.getScaleX(), activity.gp.get(0).piece.getScaleX(), .001f);
+            });
+        }
+    }
+
+    private void captureBoard() throws java.io.IOException {
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        android.graphics.Bitmap screen = runner.getUiAutomation().takeScreenshot();
+        if (screen == null) return;
+        java.io.File dir = runner.getTargetContext().getExternalFilesDir(null);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "four.png"))) {
+            screen.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        } finally {
+            screen.recycle();
+        }
+    }
+
+    @Test
     public void captureSendsOpponentToYardAndGrantsExtraRoll() {
         try (ActivityScenario<MainActivity> scenario = launchMatch(1, 2)) {
             waitFor(scenario, activity -> activity.d.canRoll());

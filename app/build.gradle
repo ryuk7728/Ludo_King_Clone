@@ -10,8 +10,8 @@ android {
         applicationId "com.vinaykpro.ludoking"
         minSdk 21
         targetSdk 37
-        versionCode 1568
-        versionName "8.0.0.284"
+        versionCode 1569
+        versionName "8.0.0.285"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

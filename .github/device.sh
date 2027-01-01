@@ -12,4 +12,5 @@ timeout 480 adb shell am instrument -w "$package.test/androidx.test.runner.Andro
 adb logcat -d -b crash > results/crash.txt
 adb logcat -d -t 800 >results/logcat.txt
 adb exec-out screencap -p >results/screen.png
+adb pull "/sdcard/Android/data/$package/files/four.png" results/four.png || true
 grep -E '^OK \([1-9][0-9]* tests?\)' results/device.txt
