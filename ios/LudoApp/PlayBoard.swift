@@ -182,13 +182,18 @@ struct BoardArtwork: View {
                                   Color(red: 1, green: 224/255, blue: 27/255),
                                   Color(red: 236/255, green: 29/255, blue: 39/255),
                                   Color(red: 41/255, green: 182/255, blue: 246/255)]
-                    for corner in 0..<4 {
-                        for slot in 0..<4 {
-                            let x = CGFloat(2 + 9 * (corner % 2) + 2 * (slot % 2))
-                            let y = CGFloat(2 + 9 * (corner / 2) + 2 * (slot / 2))
-                            let rect = CGRect(x: (x - 0.535) * cell, y: (y - 0.535) * cell,
-                                              width: 1.07 * cell, height: 1.07 * cell)
-                            context.fill(Path(ellipseIn: rect), with: .color(colors[corner]))
+                    let origins = [CGPoint(x: 2, y: 2), CGPoint(x: 11, y: 2),
+                                   CGPoint(x: 2, y: 11), CGPoint(x: 11, y: 11)]
+                    let offsets: [CGFloat] = [0, 2]
+                    let diameter: CGFloat = cell * 1.07
+                    for (origin, color) in zip(origins, colors) {
+                        for dx in offsets {
+                            for dy in offsets {
+                                let x = (origin.x + dx) * cell - diameter / 2
+                                let y = (origin.y + dy) * cell - diameter / 2
+                                let rect = CGRect(x: x, y: y, width: diameter, height: diameter)
+                                context.fill(Path(ellipseIn: rect), with: .color(color))
+                            }
                         }
                     }
                 }.allowsHitTesting(false)
