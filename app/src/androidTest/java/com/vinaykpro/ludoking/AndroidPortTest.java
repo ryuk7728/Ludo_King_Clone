@@ -247,7 +247,7 @@ public class AndroidPortTest {
                 java.util.concurrent.CountDownLatch active = new java.util.concurrent.CountDownLatch(1);
                 scenario.onActivity(a -> {
                     board.set(a);
-                    for(int i=0;i<4;i++) putOnSquare(a.bp.get(i),(starts[row][i]+16)%52,starts[row][i]);
+                    for(int i=0;i<4;i++) putOnSquare(a.bp.get(i),(starts[row][i]+26)%52,starts[row][i]);
                     if(row==1) putOnSquare(a.bp.get(1),71,52);
                     if(row==3){
                         putOnSquare(a.gp.get(0),39,39);
@@ -273,7 +273,7 @@ public class AndroidPortTest {
                 captureBoard(names[row]+"End");
                 boolean moved = false;
                 for(int i=0;i<4;i++){
-                    if (match.bp.get(i).numberOfSteps==starts[row][i]+2) {
+                    if (match.bp.get(i).numberOfSteps==starts[row][i]+1) {
                         if(starts[row][i]==starts[row][slots[row]]) moved=true;
                         System.out.println("DENSE_TAP "+names[row]+" wanted "+slots[row]+" moved "+i);
                     }
