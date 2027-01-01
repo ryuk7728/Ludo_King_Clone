@@ -135,11 +135,49 @@ final class GameSession {
         #if DEBUG
         if directory != support, game == nil {
             if args.contains("--near-finish") { start(Game.finishingTestMatch()) }
-            else if args.contains("--capture-demo") { start(Game.captureTestMatch()) }
-            else if args.contains("--rank-demo") { start(Game.rankedTestMatch()) }
+            else if recordDemoAudio {
+                try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("gameplay-cues.txt"))
+                start(MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))
+                Task { @MainActor in try await self.recordMatch() }
+            }
         }
         #endif
     }
+
+    #if DEBUG
+    // The simulator can spend tens of seconds resolving each accessibility query
+    // when recording. Exercise the same session actions on one persistent board.
+    private func recordMatch() async throws {
+        func waitForMove() async throws {
+            while animating { try await Task.sleep(for: .milliseconds(25)) }
+        }
+        func playTurn() async throws {
+            roll(reduceMotion: false)
+            try await waitForMove()
+            if let token = game?.legalMoves.first {
+                try await Task.sleep(for: .milliseconds(1500))
+                move(token.id, reduceMotion: false)
+                try await waitForMove()
+            }
+            try await Task.sleep(for: .milliseconds(950))
+        }
+        while !foreground { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: .seconds(3))
+        try await playTurn()
+        try await playTurn()
+        guard game?.turn == .coral, game?.tokens[0].position == .moving(4) else { return }
+        start(Game.captureTestMatch())
+        try await Task.sleep(for: .seconds(2))
+        try await playTurn()
+        guard game?.tokens[4].position == .yard else { return }
+        try await playTurn()
+        guard game?.turn == .coral, game?.tokens[0].position == .moving(8) else { return }
+        start(Game.rankedTestMatch())
+        try await Task.sleep(for: .seconds(2))
+        try await playTurn()
+    }
+    #endif
 
     func start(_ setup: MatchSetup) {
         start(Game(setup: setup))

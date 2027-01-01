@@ -237,65 +237,14 @@ final class LudoAppUITests: XCTestCase {
     }
 
     func testGameplayVideo() {
-        let app = launch(rolls: "6,4", recording: true)
-        app.buttons["new-match"].tap()
-        app.buttons["setup-next"].tap()
-        app.buttons["4"].tap()
-        app.buttons["start-match"].tap()
-        XCTAssertTrue(app.buttons["roll-die"].waitForExistence(timeout: 25))
-        let die = app.buttons["roll-die"]
-        let token = app.buttons["board-token-3-0"]
-
-        markVideo("normal-start")
-        Thread.sleep(forTimeInterval: 0.7)
-        waitForEnabled(die)
-        die.tap()
-        waitForEnabled(token)
-        Thread.sleep(forTimeInterval: 1.6)
-        token.tap()
-        waitForValue("On start square", on: token)
-        waitForEnabled(die)
-        die.tap()
-        waitForValue("Player 2", on: die)
-        Thread.sleep(forTimeInterval: 1.2)
-        markVideo("normal-end")
-
-        app.terminate()
-        let middle = launch(rolls: "3,5", recording: true, fixture: "--capture-demo")
-        let middleDie = middle.buttons["roll-die"]
-        let attacker = middle.buttons["board-token-3-0"]
-        waitForEnabled(middleDie)
-        markVideo("capture-start")
-        Thread.sleep(forTimeInterval: 0.7)
-        middleDie.tap()
-        waitForEnabled(attacker)
-        Thread.sleep(forTimeInterval: 1)
-        attacker.tap()
-        waitForEnabled(middleDie)
-        waitForValue("In yard", on: middle.buttons["board-token-0-0"])
-        middleDie.tap()
-        waitForEnabled(attacker)
-        attacker.tap()
-        waitForValue("Player 2", on: middleDie)
-        Thread.sleep(forTimeInterval: 1)
-        markVideo("capture-end")
-        middle.terminate()
-        let finalTurn = launch(rolls: "1", recording: true, fixture: "--rank-demo")
-        let finalDie = finalTurn.buttons["roll-die"]
-        XCTAssertTrue(finalDie.waitForExistence(timeout: 25))
-        waitForEnabled(finalDie)
-        markVideo("win-start")
-        Thread.sleep(forTimeInterval: 0.8)
-        finalDie.tap()
-        XCTAssertTrue(finalTurn.images["match-results"].waitForExistence(timeout: 25))
-        Thread.sleep(forTimeInterval: 2.8)
-        markVideo("win-end")
+        let app = launch(rolls: "6,4,3,5,1", recording: true)
+        XCTAssertTrue(app.images["match-results"].waitForExistence(timeout: 100))
+        Thread.sleep(forTimeInterval: 4)
     }
 
-    private func launch(rolls: String, nearFinish: Bool = false, recording: Bool = false, fixture: String? = nil) -> XCUIApplication {
+    private func launch(rolls: String, nearFinish: Bool = false, recording: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--test-session=\(UUID().uuidString)", "--rolls=\(rolls)"]
-        if let fixture { app.launchArguments.append(fixture) }
         if recording { app.launchArguments.append("--record-demo-audio") }
         if nearFinish { app.launchArguments.append("--near-finish") }
         app.launch()
@@ -307,10 +256,6 @@ final class LudoAppUITests: XCTestCase {
             predicate: NSPredicate(format: "value == %@", value), object: element
         )
         XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 20), .completed)
-    }
-
-    private func markVideo(_ type: String) {
-        print("LUDO_VIDEO \(type) \(Date().timeIntervalSince1970)")
     }
 
     private func startMatch(_ app: XCUIApplication, oneTokenOut: Bool = false) {

@@ -10,17 +10,6 @@ let arguments = CommandLine.arguments
 guard arguments.count == 5, let recordingStart = Double(arguments[1]) else {
     throw ClipError("Usage: swift MakeGameplayClip.swift recording-start test.log recording.mov output.mp4")
 }
-let log = try String(contentsOfFile: arguments[2], encoding: .utf8)
-var markers: [String: Double] = [:]
-for line in log.split(separator: "\n") {
-    if let marker = line.range(of: "LUDO_VIDEO ") {
-        let words = line[marker.upperBound...].split(separator: " ")
-        if words.count >= 2, let seconds = Double(words[1]) {
-            markers[String(words[0])] = seconds - recordingStart
-        }
-    }
-}
-
 let rawVideo = AVURLAsset(url: URL(fileURLWithPath: arguments[3]))
 let recordingDuration = try await rawVideo.load(.duration).seconds
 guard let source = try await rawVideo.loadTracks(withMediaType: .video).first else {
@@ -41,10 +30,16 @@ let cues = cueLog.split(separator: "\n").compactMap { line -> (Double, String)? 
 }
 var included: Set<String> = []
 var insertAt = CMTime.zero
-for section in ["normal", "capture", "win"] {
-    guard let start = markers["\(section)-start"], let end = markers["\(section)-end"],
-          start >= 0, end > start, end <= recordingDuration + 0.5 else {
-        throw ClipError("The recording is missing the \(section) gameplay segment.")
+let starts = cues.filter { $0.1 == "start" }.map { $0.0 }
+guard starts.count == 3, let firstRoll = cues.first(where: { $0.1 == "dice" }),
+      let victory = cues.first(where: { $0.1 == "victory" }) else {
+    throw ClipError("The recording did not reach all three game states.")
+}
+let sections = [(firstRoll.0 - 1.6, starts[1]), (starts[1] + 0.5, starts[2]),
+                (starts[2] + 0.5, min(victory.0 + 3.5, recordingDuration))]
+for (start, end) in sections {
+    guard start >= 0, end > start, end <= recordingDuration + 0.5 else {
+        throw ClipError("Gameplay segment falls outside recording.")
     }
     let range = CMTimeRange(
         start: CMTime(seconds: start, preferredTimescale: 600),
