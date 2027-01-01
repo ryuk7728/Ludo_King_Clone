@@ -7,7 +7,7 @@ android {
     compileSdk 37
 
     defaultConfig {
-        applicationId "com.vinaykpro.ludoking.table285"
+        applicationId "com.vinaykpro.ludoking.table286"
         minSdk 21
         targetSdk 37
         versionCode 1570
