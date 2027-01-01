@@ -1279,6 +1279,8 @@ public class MainActivity extends AppCompatActivity {
             finish();
             return;
         }
+        // Continue the same artwork behind transient system bars and the display cutout.
+        getWindow().setBackgroundDrawableResource(R.drawable.backgroundmaze);
         setContentView(R.layout.activity_main);
         initViews();
 
