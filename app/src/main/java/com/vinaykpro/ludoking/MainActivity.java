@@ -431,11 +431,14 @@ public class MainActivity extends AppCompatActivity {
         {
             isClickable = true;
             piece.setClickable(!isBotPiece);
-            if (isAlive) checkAdjustments(currBlock);
-            else piece.setElevation(100);
+            if (isAlive) {
+                refreshChoices(this);
+            } else {
+                piece.setElevation(100);
+                readyToPick.setVisibility(View.VISIBLE);
+            }
             rotateAnimator.setDuration(motion.ringMillis());
             if (animationsEnabled()) rotateAnimator.start();
-            readyToPick.setVisibility(View.VISIBLE);
         }
 
         void inactiveState()
@@ -445,9 +448,7 @@ public class MainActivity extends AppCompatActivity {
             if (!isAlive) piece.setElevation(0);
             rotateAnimator.cancel();
             readyToPick.setVisibility(View.INVISIBLE);
-            if(currBlock!=-1) {
-                checkAdjustments(currBlock);
-            }
+            if (currBlock >= 0) refreshChoices(this);
         }
 
         void move(int n) {
@@ -859,18 +860,61 @@ public class MainActivity extends AppCompatActivity {
         return squarePose(square).place(square, group.indexOf(mover), group.size(), blockSize);
     }
 
+    private boolean neighboring(int a, int b) {
+        return a >= 0 && b >= 0 && Math.abs(ROWS[a] - ROWS[b]) + Math.abs(COLUMNS[a] - COLUMNS[b]) == 1;
+    }
+
+    // Selection is enabled one token at a time. Refresh both sides of a changed edge.
+    private void refreshChoices(Piece changed) {
+        checkAdjustments(changed.currBlock);
+        for (Piece other : getPiecesByColor(changed.colour)) {
+            if (other.isClickable && neighboring(changed.currBlock, other.currBlock)) {
+                checkAdjustments(other.currBlock);
+            }
+        }
+    }
+
     private void arrange(int square, List<Piece> group, boolean animate) {
         int active = 0;
-        for (Piece token : group) if (token.isClickable) active++;
+        Piece ringOwner = null;
+        for (Piece token : group) {
+            if (token.isClickable) {
+                if (active == 0) ringOwner = token;
+                active++;
+            }
+        }
+        boolean adjacent = false;
+        if (ringOwner != null) {
+            for (Piece other : getPiecesByColor(ringOwner.colour)) {
+                if (other.isClickable && neighboring(square, other.currBlock)) adjacent = true;
+            }
+        }
+        float choiceScale = adjacent ? TokenPose.NEIGHBOR_SCALE : 1f;
         TokenPose center = squarePose(square);
         for (int i = 0; i < group.size(); i++) {
             Piece token = group.get(i);
             TokenPose slot = center.place(square, i, group.size(), blockSize);
             TokenPose target = slot;
-            if (token.isClickable) {
-                // Enlarge in place. Multiple playable pins must keep distinct centers.
-                target = new TokenPose(slot.x, slot.y, active == 1 ? pinScale
-                        : Math.min(pinScale, slot.scale * 1.45f));
+            if (token.isClickable && active == 1) {
+                target = new TokenPose(slot.x, slot.y, pinScale * choiceScale);
+            }
+            // One ring per move. Keep every legal token tappable and compensate
+            // for the owner's local scale and offset on a shared square.
+            ImageView ring = token.readyToPick;
+            ring.setVisibility(token == ringOwner ? View.VISIBLE : View.INVISIBLE);
+            if (token == ringOwner) {
+                boolean centered = active > 1 || adjacent;
+                float scale = .745f * 1.45f * blockSize * choiceScale / (dp(27) * target.scale);
+                ring.setScaleX(scale);
+                ring.setScaleY(scale);
+                ring.setTranslationX(centered ? (center.x - target.x) / target.scale : 0);
+                ring.setTranslationY(centered ? (center.y - target.y) / target.scale : 0);
+            } else {
+                ring.setTranslationX(0);
+                ring.setTranslationY(0);
+                float scale = .745f * 1.45f * blockSize / (dp(27) * pinScale);
+                ring.setScaleX(scale);
+                ring.setScaleY(scale);
             }
             View view = token.piece;
             view.animate().cancel();
@@ -881,10 +925,7 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 token.applyPose(target);
             }
-            token.updateElevation();
-            // Small badges stay visible in front of the enlarged pin and pass through taps.
-            float depth = active == 0 ? view.getElevation() : token.isClickable ? 100 : 101;
-            view.setElevation(depth + i * .04f);
+            view.setElevation(TokenPose.depth(ROWS[square], token.isClickable, active > 0, i));
         }
     }
 
