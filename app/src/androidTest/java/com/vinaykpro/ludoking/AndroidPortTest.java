@@ -178,6 +178,9 @@ public class AndroidPortTest {
                 assertEquals(View.VISIBLE, blue.readyToPick.getVisibility());
                 assertEquals(View.INVISIBLE, green.readyToPick.getVisibility());
             });
+            // Let the compositor present the selection after the last rolling frame.
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            SystemClock.sleep(450);
             captureBoard();
             scenario.onActivity(activity -> activity.bp.get(0).piece.performClick());
             waitFor(scenario, activity -> activity.isDiceMovableExtraChance);
