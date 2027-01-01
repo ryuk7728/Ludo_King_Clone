@@ -295,7 +295,7 @@ public class AndroidPortTest {
                 .putExtra("player2name", "Second").putExtra("player3name", "First");
         AtomicInteger firstSize = new AtomicInteger();
         AtomicInteger firstTop = new AtomicInteger();
-        AtomicInteger diceOffset = new AtomicInteger();
+        AtomicInteger diceGap = new AtomicInteger();
         AtomicInteger labelOffset = new AtomicInteger();
         AtomicInteger adjustedSize = new AtomicInteger();
 
@@ -305,7 +305,7 @@ public class AndroidPortTest {
                 View frame = activity.findViewById(R.id.relativeLayout);
                 firstTop.set(frame.getTop());
                 firstSize.set(activity.ludoBoard.getWidth());
-                diceOffset.set(activity.findViewById(R.id.trightdicebg).getTop() - frame.getTop());
+                diceGap.set(frame.getPaddingTop() + frame.getTop() - activity.findViewById(R.id.trightdicebg).getBottom());
                 labelOffset.set(activity.playername2.getTop() - frame.getTop());
 
                 openBoardLayout(activity);
@@ -318,7 +318,11 @@ public class AndroidPortTest {
                 adjustedSize.set(activity.ludoBoard.getWidth());
                 assertTrue("The board should move higher", frame.getTop() < firstTop.get());
                 assertEquals(adjustedSize.get(), activity.ludoBoard.getHeight());
-                assertEquals(diceOffset.get(), activity.findViewById(R.id.trightdicebg).getTop() - frame.getTop());
+                View tray = activity.findViewById(R.id.trightdicebg);
+                int gap = frame.getPaddingTop() + frame.getTop() - tray.getBottom();
+                assertTrue(gap > 0 && gap <= diceGap.get());
+                assertEquals(5f * tray.getHeight() / 62f, gap, 1f);
+                assertEquals(115f * tray.getHeight() / 62f, tray.getWidth(), 1.5f);
                 assertEquals(labelOffset.get(), activity.playername2.getTop() - frame.getTop());
                 int left = frame.getLeft() - activity.completeBackground.getPaddingLeft();
                 int right = activity.completeBackground.getWidth()
