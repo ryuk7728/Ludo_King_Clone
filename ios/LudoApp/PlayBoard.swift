@@ -173,18 +173,20 @@ private struct SelectionRing: View {
             Canvas { context, size in
                 let side = min(size.width, size.height)
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                var ring = Path()
+                // Stroke the arcs separately. Combining the paths can join neighboring
+                // endpoints and turn the seven dashes into one nearly continuous arc.
                 for index in 0..<7 {
                     let angle = phase + Double(index) * (360.0 / 7)
                     var dash = Path()
+                    dash.move(to: CGPoint(x: center.x + cos(angle * .pi / 180) * side * 0.44,
+                                          y: center.y + sin(angle * .pi / 180) * side * 0.44))
                     dash.addArc(center: center, radius: side * 0.44, startAngle: .degrees(angle),
                                 endAngle: .degrees(angle + 19), clockwise: false)
-                    ring.addPath(dash)
+                    context.stroke(dash, with: .color(.black.opacity(0.78)),
+                                   style: StrokeStyle(lineWidth: side * 0.115, lineCap: .round))
+                    context.stroke(dash, with: .color(.white),
+                                   style: StrokeStyle(lineWidth: side * 0.084, lineCap: .round))
                 }
-                context.stroke(ring, with: .color(.black.opacity(0.78)),
-                               style: StrokeStyle(lineWidth: side * 0.115, lineCap: .round))
-                context.stroke(ring, with: .color(.white),
-                               style: StrokeStyle(lineWidth: side * 0.084, lineCap: .round))
             }
         }.allowsHitTesting(false)
     }
