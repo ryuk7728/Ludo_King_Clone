@@ -114,7 +114,7 @@ public struct MatchStage: Equatable, Sendable {
     public var trayWidth: Double { trayHeight * 115 / 62 }
     public var targetWidth: Double { min(127, trayWidth + 2 * inset) }
     public var targetHeight: Double { max(44, min(70, trayHeight + 13)) }
-    public var inset: Double { trayHeight * 15 / 62 }
+    public var inset: Double { trayHeight * 17 / 62 }
     public var gap: Double { max((targetHeight - trayHeight) / 2, trayHeight * 5 / 62) }
 
     public init(width: Double, height: Double, preferences: BoardPreferences) {

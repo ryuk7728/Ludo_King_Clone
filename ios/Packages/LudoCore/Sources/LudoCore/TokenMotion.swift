@@ -18,6 +18,14 @@ public struct PinPose: Equatable, Sendable {
         let row = index / columns
         let inRow = min(columns, count - row * columns)
         let rotated = (0..<turns).reduce(point) { p, _ in BoardPoint(p.column, 14 - p.row) }
+        // Only the four finish squares use a single line across the lane.
+        if count > 1 && abs(rotated.row - 7) + abs(rotated.column - 7) == 1 {
+            let offset = (Double(index) - Double(count - 1) / 2) * 0.98 / Double(count)
+            self.init(x: rotated.column + 0.5 + (rotated.column == 7 ? offset : 0),
+                      y: rotated.row + 0.5 + (rotated.row == 7 ? offset : 0),
+                      size: 0.745 / Double(count))
+            return
+        }
         self.init(x: rotated.column + 0.5 + (Double(index % columns) - Double(inRow - 1) / 2) * spacing,
                   y: rotated.row + 0.5 + (Double(row) - Double(rows - 1) / 2) * spacing,
                   size: spacing)
@@ -41,11 +49,31 @@ public struct TokenStep: Equatable, Sendable {
     public let start, end: PinPose
     public let entering: Bool
     private let preferences: MotionPreferences
-    public var duration: Double { entering ? preferences.yardDuration : preferences.stepDuration }
+    private let retreat: [PinPose]
+    public var isCaptureReturn: Bool { !retreat.isEmpty }
+    public var duration: Double {
+        if isCaptureReturn { return 1 / preferences.tokenSpeed }
+        return entering ? preferences.yardDuration : preferences.stepDuration
+    }
+
+    public init?(returning token: Token, in game: Game, preferences: MotionPreferences) {
+        guard case let .moving(progress) = token.position, Board.trackIndex(for: token) != nil else { return nil }
+        let turns = 3 - game.setup.firstSeat.rawValue
+        let path = (0...progress).map { index -> PinPose in
+            let point = Board.track[(token.seat.rawValue * 13 + index) % Board.track.count]
+            return PinPose(point: point, turns: turns)
+        }
+        self.preferences = preferences
+        retreat = path
+        start = PinPose(token: token, game: game)
+        end = PinPose(point: Board.yard(for: token.seat)[token.slot], turns: turns)
+        entering = false
+    }
 
     public init(start: PinPose, end: PinPose, entering: Bool,
                 preferences: MotionPreferences = MotionPreferences()) {
         self.preferences = preferences
+        retreat = []
         self.start = start
         self.end = end
         self.entering = entering
@@ -54,10 +82,23 @@ public struct TokenStep: Equatable, Sendable {
     public func pose(elapsed: Double) -> PinPose {
         guard elapsed > 0 else { return start }
         guard elapsed < duration else { return end }
+        if isCaptureReturn {
+            let t = elapsed / duration
+            if t >= 0.78 {
+                let fraction = (1 - cos(Double.pi * (t - 0.78) / 0.22)) / 2
+                return retreat[0].toward(end, fraction: fraction, lift: 0, scale: 1)
+            }
+            let remaining = Double(retreat.count - 1) * (1 - t / 0.78)
+            let i = Int(remaining)
+            let next = min(i + 1, retreat.count - 1)
+            let fraction = (1 - cos(Double.pi * (remaining - Double(i)))) / 2
+            return retreat[i].toward(next == retreat.count - 1 ? start : retreat[next],
+                                     fraction: fraction, lift: 0, scale: 1)
+        }
         let angle = Double.pi * elapsed / duration
-        // Zero vertical velocity at both contacts. Yard exits and slides stay grounded.
-        let hop = entering || preferences.slide ? 0 : sin(angle) * sin(angle)
+        // Yard exits and slides stay grounded.
+        let hop = entering || preferences.slide ? 0 : sin(angle)
         return start.toward(end, fraction: (1 - cos(angle)) / 2,
-                            lift: 0.10 * hop, scale: 1 + 0.22 * hop)
+                            lift: 0.08 * hop, scale: 1 + 0.44 * hop)
     }
 }

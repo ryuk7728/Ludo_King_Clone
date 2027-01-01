@@ -37,6 +37,7 @@ final class GameSession {
     private(set) var preferences: BoardPreferences
     private(set) var motionPreferences: MotionPreferences
     private(set) var animating = false
+    private(set) var showingRank = false
     private(set) var rollFrame: Int?
     private(set) var visibleRoll: Int?
     private(set) var movingToken: MovingToken?
@@ -62,7 +63,7 @@ final class GameSession {
         foreground = active
         if !active { suspend() }
         updateMusic()
-        if active && inMatch && game?.phase == .finished { playSound(.victory) }
+        if active && inMatch && !showingRank && game?.phase == .finished { playSound(.victory) }
     }
 
     func toggleMusic() {
@@ -256,7 +257,7 @@ final class GameSession {
                     playSound(.dice)
                     for frame in 1...8 {
                         rollFrame = frame
-                        try await Task.sleep(for: .milliseconds(44))
+                        try await Task.sleep(for: .milliseconds(48))
                     }
                     visibleRoll = roll
                     rollFrame = nil
@@ -280,6 +281,21 @@ final class GameSession {
                         start = end
                     }
                     if safeLanding { playSound(.safe) }
+                    if let pair = zip(previous.tokens, next.tokens).first(where: {
+                        $0.0.seat != previous.turn && $0.0.position != .yard && $0.1.position == .yard
+                    }), let retreat = TokenStep(returning: pair.0, in: previous, preferences: settings) {
+                        // Use the committed attacker while the victim runs back. No second implicit move.
+                        game = next
+                        movingToken = MovingToken(id: pair.0.id, step: retreat, started: .now)
+                        playSound(.capture)
+                        try await Task.sleep(for: .seconds(retreat.duration))
+                    } else if event == .finished {
+                        movingToken = nil
+                        showingRank = true
+                        game = next
+                        playSound(.home)
+                        try await Task.sleep(for: .milliseconds(1750))
+                    }
                 } else if event == .passed {
                     try await Task.sleep(for: .milliseconds(500))
                 }
@@ -295,6 +311,7 @@ final class GameSession {
         animationTask = nil
         guard let (next, event) = pending else { return }
         pending = nil
+        showingRank = false
         movingToken = nil
         rollFrame = nil
         visibleRoll = nil
@@ -303,11 +320,14 @@ final class GameSession {
     }
 
     private func present(_ next: Game, _ event: GameEvent) {
+        let alreadyDisplayed = game == next
         game = next
         switch event {
-        case .moved(captured: true, reachedHome: _): playSound(.capture)
+        case .moved(captured: true, reachedHome: _):
+            if !alreadyDisplayed { playSound(.capture) }
         case .moved(captured: false, reachedHome: true), .placed: playSound(.home)
         case .finished:
+            if !alreadyDisplayed { playSound(.home) }
             if next.setup.computers.count == next.setup.seats.count - 1 {
                 if next.standings.last == next.setup.firstSeat { losses += 1 } else { wins += 1 }
                 defaults.set(wins, forKey: "stats.wins")
@@ -361,7 +381,7 @@ private final class MatchAudio {
         if effect == .capture || effect == .home || effect == .victory {
             players[.step]?.stop()
         }
-        player.currentTime = effect == .step ? 0.12 : 0
+        player.currentTime = 0
         player.play()
     }
 
@@ -386,7 +406,7 @@ struct LudoScreen: View {
             ZStack {
                 LudoTheme.background.ignoresSafeArea()
                 if session.inMatch, let game = session.game {
-                    if game.phase == .finished {
+                    if game.phase == .finished && !session.showingRank {
                         ResultsScreen(game: game, session: session)
                     } else {
                         MatchScreen(game: game, session: session)

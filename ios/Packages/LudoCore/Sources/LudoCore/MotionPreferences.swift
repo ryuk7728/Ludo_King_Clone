@@ -16,8 +16,8 @@ public struct MotionPreferences: Equatable, Sendable {
         return min(speeds.upperBound, max(speeds.lowerBound, (100 * value).rounded() / 100))
     }
 
-    public var yardDuration: Double { 0.36 / tokenSpeed }
-    public var stepDuration: Double { 0.18 / tokenSpeed }
+    public var yardDuration: Double { 0.25 / tokenSpeed }
+    public var stepDuration: Double { 0.25 / tokenSpeed }
 
     // A negative turn in screen coordinates keeps both apps counterclockwise.
     public func selectionAngle(elapsed: Double) -> Double {

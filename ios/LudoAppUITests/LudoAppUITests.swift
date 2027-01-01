@@ -216,6 +216,10 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertTrue(tray.isEnabled)
         tray.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
         waitForEnabled(app.buttons["board-token-3-0"])
+        for slot in 0..<4 {
+            XCTAssertTrue(app.buttons["board-token-3-\(slot)"].isEnabled)
+            XCTAssertFalse(app.buttons["board-token-1-\(slot)"].isEnabled)
+        }
         XCTAssertFalse(tray.isEnabled)
         capture("six", app)
     }
@@ -246,6 +250,7 @@ final class LudoAppUITests: XCTestCase {
         waitForEnabled(die)
         die.tap()
         waitForEnabled(token)
+        Thread.sleep(forTimeInterval: 1.6)
         token.tap()
         waitForValue("On start square", on: token)
         waitForEnabled(die)

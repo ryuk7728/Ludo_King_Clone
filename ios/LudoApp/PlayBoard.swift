@@ -24,6 +24,14 @@ struct PlayBoard: View {
             BoardArtwork()
                 .rotationEffect(.degrees(Double(turns) * 90))
                 .accessibilityHidden(true)
+            if game.phase != .finished {
+                let quadrant = (game.turn.rawValue + turns) % 4
+                YardPulse(reduced: reduceMotion)
+                    .frame(width: 6 * cell, height: 6 * cell)
+                    .position(x: (quadrant == 0 || quadrant == 3 ? 3 : 12) * cell,
+                              y: (quadrant < 2 ? 3 : 12) * cell)
+                    .allowsHitTesting(false)
+            }
             if !reduceMotion {
                 LandingLights(motion: motion, tokens: tokens, cell: cell)
                     .allowsHitTesting(false).accessibilityHidden(true)
@@ -40,14 +48,26 @@ struct PlayBoard: View {
                 }
                 .frame(width: side, height: side)
                 .zIndex(movement != nil ? 2 : selectable ? 1 : 0)
-                .animation(token.position == .yard && !reduceMotion ? .easeInOut(duration: preferences.yardDuration) : nil,
-                           value: token.position)
             }
             ForEach(game.playingSeats, id: \.self) { seat in
                 let quadrant = (seat.rawValue + turns) % 4
                 let angle: Double = [90, 180, -90, 0][quadrant]
                 let labelX: Double = [0.47, 12, 14.53, 3][quadrant]
                 let labelY: Double = [3, 0.47, 12, 14.53][quadrant]
+                if let rank = game.standings.firstIndex(of: seat), game.setup.rules != .team,
+                   game.phase != .finished || rank < game.standings.count - 1 {
+                    ZStack {
+                        Image("winnercrown").resizable().scaledToFit().frame(width: cell * 4.55)
+                        Image("winner\(rank + 1)number").resizable().scaledToFit()
+                            .frame(height: cell * 1.21).offset(y: cell * 0.785)
+                    }
+                    .position(x: (quadrant == 0 || quadrant == 3 ? 3 : 12) * cell,
+                              y: (quadrant < 2 ? 3 : 12) * cell)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Place \(rank + 1), \(game.setup.name(for: seat))")
+                    .accessibilityIdentifier("place-\(rank + 1)")
+                    .allowsHitTesting(false)
+                }
                 Text(game.setup.name(for: seat))
                     .font(.game(cell * 0.665))
                     .foregroundStyle(.white).shadow(color: .black, radius: 1, y: 1)
@@ -58,6 +78,9 @@ struct PlayBoard: View {
             }
         }
         .frame(width: side, height: side)
+        .overlay {
+            if !reduceMotion { HomeSparkles(tokens: tokens, turns: turns, cell: cell).allowsHitTesting(false) }
+        }
         .onChange(of: preferences.ringPeriod) { oldPeriod, _ in
             let now = Date()
             ringOffset = (ringOffset - 360 * now.timeIntervalSince(ringEpoch) / oldPeriod)
@@ -71,7 +94,7 @@ struct PlayBoard: View {
 
     private func pin(_ token: Token, pose: PinPose, cell: Double, selectable: Bool) -> some View {
         let distance = pose.size * cell
-        let pinHeight = distance * 2
+        let pinHeight = distance * (1.56 / 0.745)
         // In the 41-unit pin layout, the center of the base is 16 units below the image center.
         let baseOffset = game.setup.stylish ? 0 : pinHeight * 16 / 41
         return Button {
@@ -84,18 +107,18 @@ struct PlayBoard: View {
                        height: game.setup.stylish ? distance * 1.15 : pinHeight)
                 .background {
                     if !game.setup.stylish {
-                        Circle().fill(
-                            RadialGradient(colors: [.black.opacity(0.33), .black.opacity(0.25), .clear], center: .center,
-                                           startRadius: 0, endRadius: distance * 0.64)
-                        )
-                        .frame(width: distance * 1.28)
+                        let diameter = distance * 1.45
+                        Circle().stroke(Color(red: 0.396, green: 0.075, blue: 0.153).opacity(0.86),
+                                        lineWidth: diameter * 0.11)
+                        .background { Circle().stroke(.black.opacity(0.19), lineWidth: diameter * 0.17) }
+                        .frame(width: diameter * 0.688, height: diameter * 0.688)
                         .offset(y: baseOffset)
                     }
                 }
                 .background {
                     if selectable {
                         SelectionRing(preferences: preferences, epoch: ringEpoch, offset: ringOffset)
-                            .frame(width: distance * 1.36, height: distance * 1.36)
+                            .frame(width: distance * 1.45, height: distance * 1.45)
                             .offset(y: baseOffset)
                     }
                 }
@@ -150,19 +173,81 @@ private struct SelectionRing: View {
                 let side = min(size.width, size.height)
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
                 var ring = Path()
-                for index in 0..<9 {
-                    let angle = phase + Double(index * 40)
+                for index in 0..<7 {
+                    let angle = phase + Double(index) * (360.0 / 7)
                     var dash = Path()
-                    dash.addArc(center: center, radius: side * 0.435, startAngle: .degrees(angle),
-                                endAngle: .degrees(angle + 17), clockwise: false)
+                    dash.addArc(center: center, radius: side * 0.44, startAngle: .degrees(angle),
+                                endAngle: .degrees(angle + 19), clockwise: false)
                     ring.addPath(dash)
                 }
-                context.stroke(ring, with: .color(.black.opacity(0.45)),
-                               style: StrokeStyle(lineWidth: side * 0.12, lineCap: .round))
+                context.stroke(ring, with: .color(.black.opacity(0.78)),
+                               style: StrokeStyle(lineWidth: side * 0.115, lineCap: .round))
                 context.stroke(ring, with: .color(.white),
-                               style: StrokeStyle(lineWidth: side * 0.075, lineCap: .round))
+                               style: StrokeStyle(lineWidth: side * 0.084, lineCap: .round))
             }
         }.allowsHitTesting(false)
+    }
+}
+
+private struct YardPulse: View {
+    let reduced: Bool
+
+    var body: some View {
+        TimelineView(.animation(paused: reduced)) { tick in
+            let phase = tick.date.timeIntervalSinceReferenceDate * (2 * Double.pi / 0.6)
+            let shade = reduced ? 0.24 : 0.22 * (1 - cos(phase))
+            GeometryReader { proxy in
+                Rectangle().strokeBorder(.black.opacity(shade), lineWidth: proxy.size.width / 6)
+            }
+        }
+    }
+}
+
+private struct HomeSparkles: View {
+    let tokens: [Token]
+    let turns: Int
+    let cell: Double
+    @State private var start: Date?
+    @State private var center: CGPoint = .zero
+
+    var body: some View {
+        TimelineView(.animation(paused: start == nil)) { tick in
+            Canvas { context, size in
+                guard let start else { return }
+                let t = tick.date.timeIntervalSince(start) / 0.95
+                guard t >= 0 && t < 1 else { return }
+                for i in 0..<28 {
+                    let angle = Double(i) * 2.4
+                    let color: Color = i % 4 == 0 ? Color(red: 1, green: 0.925, blue: 0.596) : .white
+                    for j in 0..<8 {
+                        let u = t - Double(j) * 0.011
+                        if u <= 0 { continue }
+                        let r = (1 - (1 - u) * (1 - u)) * size.width * (0.38 + Double(i % 5) * 0.065)
+                        let x = center.x + r * cos(angle)
+                        let y = center.y + r * sin(angle) + size.height * 0.19 * u * u
+                        let d = size.width * (j == 0 ? 0.014 : 0.007)
+                        let rect = CGRect(x: x - d / 2, y: y - d / 2, width: d, height: d)
+                        context.opacity = (1 - t * t) * (1 - Double(j) / 8)
+                        context.fill(Path(ellipseIn: rect), with: .color(color))
+                    }
+                }
+            }
+        }
+        .onChange(of: tokens) { before, after in
+            if let winner = after.first(where: { token in
+                token.position == .home && before.contains { $0.id == token.id && $0.position != .home }
+            }) {
+                let point = PinPose(point: Board.point(for: winner), turns: turns)
+                center = CGPoint(x: cell * point.x, y: cell * point.y)
+                start = Date()
+            }
+        }
+        .task(id: start) {
+            guard start != nil else { return }
+            do { try await Task.sleep(for: .milliseconds(960)) } catch { return }
+            start = nil
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -200,11 +285,11 @@ private struct LandingLights: View {
         }
         .frame(width: cell * 15, height: cell * 15)
         .onChange(of: motion) { previous, _ in
-            guard let previous, !previous.step.entering,
+            guard let previous, !previous.step.entering, !previous.step.isCaptureReturn,
                   let token = tokens.first(where: { $0.id == previous.id }) else { return }
             let colors: [Color] = [.red, .green, .yellow, .blue]
             lights.append(Light(id: previous.started, point: previous.step.end,
-                                color: colors[token.seat.rawValue], duration: previous.step.duration * 5 / 3))
+                                color: colors[token.seat.rawValue], duration: previous.step.duration * 1.2))
         }
     }
 }

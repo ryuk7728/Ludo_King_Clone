@@ -1,6 +1,18 @@
 import LudoCore
 import SwiftUI
 
+private struct RollHint: ViewModifier {
+    let sign, width, unit: CGFloat
+    let reduced: Bool
+    func body(content: Content) -> some View {
+        TimelineView(.animation(paused: reduced)) { tick in
+            let phase = tick.date.timeIntervalSinceReferenceDate * 4 * Double.pi
+            let travel = reduced ? 0.0 : 7 * cos(phase)
+            content.offset(x: sign * (width / 2 + (26 + travel) * unit))
+        }
+    }
+}
+
 struct MatchScreen: View {
     enum Overlay { case menu, players, exit, layout }
     let game: Game
@@ -39,6 +51,7 @@ struct MatchScreen: View {
                 }
                 .overlay(alignment: .bottomLeading) {
                     ArtworkButton("match-menu", "Game menu", "game-menu", 40) { panel = .menu }
+                        .disabled(session.showingRank)
                         .padding(.leading, 15).padding(.bottom, 14)
                 }
             }.accessibilityHidden(panel != nil)
@@ -70,7 +83,7 @@ struct MatchScreen: View {
 
     @ViewBuilder
     private func tray(_ seat: Seat, left: Bool, _ stage: MatchStage) -> some View {
-        if game.playingSeats.contains(seat) && !game.standings.contains(seat) {
+        if game.playingSeats.contains(seat) {
             let active = seat == game.turn && !intro
             let sign: CGFloat = left ? 1 : -1
             let unit = stage.trayHeight / 62
@@ -88,7 +101,7 @@ struct MatchScreen: View {
                     if game.phase == .roll && !session.animating && !bot {
                         Image(left ? "arrow_dice_hint_right" : "arrow_dice_hint")
                             .resizable().scaledToFit().frame(width: 42 * unit)
-                            .offset(x: sign * (width / 2 + 21 * unit))
+                            .modifier(RollHint(sign: sign, width: width, unit: unit, reduced: reduceMotion))
                     }
                 }
             }

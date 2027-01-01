@@ -11,7 +11,7 @@ struct TokenMotionTests {
             game.tokens[0].position = progress == Board.finish ? .home : .moving(progress)
             let end = PinPose(token: game.tokens[0], game: game)
             let step = TokenStep(start: start, end: end, entering: progress == 0)
-            #expect(step.duration == (progress == 0 ? 0.36 : 0.18))
+            #expect(step.duration == (progress == 0 ? 0.25 : 0.25))
             #expect(step.pose(elapsed: 0) == start)
             var last = start
             for tick in 1...12 {
@@ -49,10 +49,10 @@ struct TokenMotionTests {
         let settings = MotionPreferences(tokenSpeed: speed, slide: true)
         #expect(settings.tokenSpeed == speed)
         let step = TokenStep(start: a, end: b, entering: false, preferences: settings)
-        #expect(step.duration == 0.18 / speed)
+        #expect(step.duration == 0.25 / speed)
         #expect(step.pose(elapsed: step.duration / 2).size == a.size)
         #expect(step.pose(elapsed: step.duration) == b)
-        #expect(TokenStep(start: a, end: b, entering: true, preferences: settings).duration == 0.36 / speed)
+        #expect(TokenStep(start: a, end: b, entering: true, preferences: settings).duration == 0.25 / speed)
         #expect(settings.ringPeriod == 0.9)
         let ring = MotionPreferences(ringSpeed: speed)
         #expect(ring.ringPeriod == 0.9 / speed)
@@ -71,13 +71,40 @@ struct TokenMotionTests {
         let step = TokenStep(start: a, end: b, entering: false)
         let apex = step.pose(elapsed: step.duration / 2)
         #expect(apex.x == 3)
-        #expect(apex.y == 2.4)
-        #expect(apex.size == a.size * 1.22)
+        #expect(apex.y == 2.42)
+        #expect(apex.size == a.size * 1.44)
         for count in 1...16 {
             let group = (0..<count).map { PinPose(point: BoardPoint(2, 2), turns: 0, index: $0, count: count) }
             #expect(abs(group.reduce(0.0) { $0 + $1.x } / Double(count) - a.x) < 1e-10)
             #expect(group.allSatisfy { abs($0.x - a.x) + $0.size / 2 < 0.5 && abs($0.y - a.y) + $0.size / 2 < 0.5 })
         }
+    }
+
+    @Test(arguments: Seat.allCases)
+    func captureRetracesTrackWithoutAnotherHop(seat: Seat) throws {
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: seat))
+        let yard = PinPose(token: game.tokens[0], game: game)
+        for distance in [1, 13, 25, 50] {
+            game.tokens[0].position = .moving(distance)
+            let step = try #require(TokenStep(returning: game.tokens[0], in: game,
+                                              preferences: MotionPreferences(tokenSpeed: 2)))
+            #expect(step.duration == 0.5)
+            #expect(step.pose(elapsed: 0) == PinPose(token: game.tokens[0], game: game))
+            #expect(step.pose(elapsed: 0.39) == PinPose(point: Board.track[seat.rawValue * 13],
+                                                        turns: 3 - seat.rawValue))
+            #expect(step.pose(elapsed: 0.5) == yard)
+        }
+        game.tokens[0].position = .home
+        #expect(TokenStep(returning: game.tokens[0], in: game, preferences: MotionPreferences()) == nil)
+    }
+
+    @Test(arguments: Seat.allCases)
+    func finishedPinsLineUpAcrossTheLane(seat: Seat) {
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: seat))
+        for i in 0..<4 { game.tokens[i].position = .home }
+        let pins = game.tokens.prefix(4).map { PinPose(token: $0, game: game) }
+        #expect(pins.allSatisfy { $0.y == 8.5 && $0.size == 0.745 / 4 })
+        #expect(pins.first!.x < 7.2 && pins.last!.x > 7.8)
     }
 
     @Test func invalidSpeedsAreSafe() {

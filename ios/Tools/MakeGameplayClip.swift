@@ -54,12 +54,12 @@ for section in ["normal", "win"] {
     for (index, cue) in cues.enumerated() where cue.0 >= start && cue.0 < end {
         let directory = URL(fileURLWithPath: "ios/LudoApp/Assets.xcassets/match-sound-\(cue.1).dataset")
         guard let file = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            .first(where: { $0.pathExtension == "mp3" }) else { throw ClipError("Missing sound: \(cue.1)") }
+            .first(where: { ["mp3", "wav"].contains($0.pathExtension) }) else { throw ClipError("Missing sound: \(cue.1)") }
         let sound = AVURLAsset(url: file)
         guard let audio = try await sound.loadTracks(withMediaType: .audio).first,
               let layer = combined.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
         else { throw ClipError("Couldn't add sound: \(cue.1)") }
-        let offset = cue.1 == "step" ? 0.12 : 0
+        let offset = 0.0
         let nextRepeat = cues.dropFirst(index + 1).first { $0.1 == cue.1 }?.0 ?? end
         let available = try await audio.load(.timeRange)
         let duration = min(available.duration.seconds - offset, min(end, nextRepeat) - cue.0)
@@ -73,10 +73,10 @@ for section in ["normal", "win"] {
     }
     insertAt = CMTimeAdd(insertAt, range.duration)
 }
-guard included.isSuperset(of: ["dice", "step", "victory"]) else {
+guard included.isSuperset(of: ["dice", "step", "home", "victory"]) else {
     throw ClipError("The demo is missing an expected roll, movement, or victory sound.")
 }
-guard let export = AVAssetExportSession(asset: combined, presetName: AVAssetExportPreset1280x720) else {
+guard let export = AVAssetExportSession(asset: combined, presetName: AVAssetExportPreset1920x1080) else {
     throw ClipError("The gameplay video couldn't be exported.")
 }
 export.shouldOptimizeForNetworkUse = true
