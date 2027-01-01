@@ -651,7 +651,16 @@ public class AndroidPortTest {
                 });
                 SystemClock.sleep(260);
             }
+            AtomicReference<MainActivity> board = new AtomicReference<>();
+            java.util.concurrent.CountDownLatch selected = new java.util.concurrent.CountDownLatch(1);
             scenario.onActivity(a -> {
+                board.set(a);
+                // A continuously animated ring need never leave the main queue idle.
+                // Observe its first draw and inject the touch directly on the UI thread.
+                a.ludoBoard.getViewTreeObserver().addOnPreDrawListener(() -> {
+                    if (a.bp.get(0).isClickable) selected.countDown();
+                    return true;
+                });
                 distance.set(0);
                 putOnSquare(a.bp.get(0), 26, 0);
                 putOnSquare(a.gp.get(0), 26, 26);
@@ -670,10 +679,12 @@ public class AndroidPortTest {
             SystemClock.sleep(400);
             captureBoard("stacks");
             roll(scenario, 6);
-            waitFor(scenario, a -> a.bp.get(0).isClickable);
+            assertTrue("Selection never drawn", selected.await(15, java.util.concurrent.TimeUnit.SECONDS));
             SystemClock.sleep(1300);
             captureBoard("selected");
-            scenario.onActivity(a -> tapToken(a, a.bp.get(0).piece));
+            MainActivity match = board.get();
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(
+                    () -> tapToken(match, match.bp.get(0).piece));
             waitFor(scenario, a -> a.bp.get(0).numberOfSteps == 6 && a.d.canRoll());
             SystemClock.sleep(350);
             captureBoard("landed");
