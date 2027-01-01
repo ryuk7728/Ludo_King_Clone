@@ -600,11 +600,21 @@ public class AndroidPortTest {
         assertTrue(android.animation.ValueAnimator.areAnimatorsEnabled());
         StringBuilder samples = new StringBuilder("ms,distance,alive,canRoll,x,y,angle,blueX,blueY,greenScale\n");
         AtomicInteger distance = new AtomicInteger();
+        AtomicBoolean lockedInTransit = new AtomicBoolean();
+        AtomicBoolean earlyRoll = new AtomicBoolean();
         try (ActivityScenario<MainActivity> scenario = launchMatch(1, 4)) {
             waitFor(scenario, a -> a.d.canRoll());
             scenario.onActivity(a -> {
                 MainActivity.Piece red = a.rp.get(0), blue = a.bp.get(0);
                 a.ludoBoard.getViewTreeObserver().addOnPreDrawListener(() -> {
+                    // ActivityScenario can wait until the main thread is idle. Observe the gate
+                    // on the frames that actually draw a returning pin, before the final callback.
+                    if (distance.get() > 0 && !red.isAlive &&
+                            (Math.abs(red.piece.getTranslationX() - red.defX) > .5f ||
+                             Math.abs(red.piece.getTranslationY() - red.defY) > .5f)) {
+                        if (a.d.canRoll()) earlyRoll.set(true);
+                        else lockedInTransit.set(true);
+                    }
                     samples.append(SystemClock.uptimeMillis()).append(',').append(distance.get())
                             .append(',').append(red.isAlive).append(',').append(a.d.canRoll())
                             .append(',').append(red.piece.getTranslationX())
@@ -618,6 +628,8 @@ public class AndroidPortTest {
             });
             for (int n : new int[]{6, 17, 19, 33, 35}) {
                 scenario.onActivity(a -> {
+                    lockedInTransit.set(false);
+                    earlyRoll.set(false);
                     distance.set(n);
                     int hit = (a.rp.get(0).startPosition + n) % 52;
                     putOnSquare(a.rp.get(0), hit, n);
@@ -627,8 +639,9 @@ public class AndroidPortTest {
                 SystemClock.sleep(350);
                 roll(scenario, 1);
                 waitFor(scenario, a -> !a.rp.get(0).isAlive);
-                scenario.onActivity(a -> assertFalse(a.d.canRoll()));
                 waitFor(scenario, a -> a.d.canRoll());
+                assertTrue("No locked frames recorded for " + n, lockedInTransit.get());
+                assertFalse("Dice enabled during return for " + n, earlyRoll.get());
                 scenario.onActivity(a -> {
                     MainActivity.Piece red = a.rp.get(0);
                     assertEquals(red.defX, red.piece.getTranslationX(), .01f);
