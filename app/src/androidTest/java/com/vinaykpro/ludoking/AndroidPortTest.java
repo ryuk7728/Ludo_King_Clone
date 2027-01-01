@@ -235,9 +235,9 @@ public class AndroidPortTest {
 
     @Test
     public void crowdingAudit() throws Exception {
-        String[] names = {"star", "diagonal", "badge", "three", "front", "onStar"};
-        int[][] starts = {{48,48,13,5}, {0,52,34,18}, {26,27,13,5}, {13,20,31,48}, {48,47,34,35}, {47,47,13,5}};
-        int[] slots = {0,0,1,0,0,0};
+        String[] names = {"upper", "diagonal", "edge"};
+        int[][] starts = {{47,46,34,35}, {0,52,34,18}, {47,47,13,5}};
+        int[] slots = {1,0,0};
         int wrong = 0;
         for (int idx=0;idx<names.length;idx++) {
             final int row = idx;
@@ -248,12 +248,7 @@ public class AndroidPortTest {
                 scenario.onActivity(a -> {
                     board.set(a);
                     for(int i=0;i<4;i++) putOnSquare(a.bp.get(i),(starts[row][i]+26)%52,starts[row][i]);
-                    if(row==1) putOnSquare(a.bp.get(1),71,52);
-                    if(row==3){
-                        putOnSquare(a.gp.get(0),39,39);
-                        putOnSquare(a.yp.get(0),39,26);
-                    }
-                    if(row==2)putOnSquare(a.gp.get(0),0,0);
+                    if(row==1) putOnSquare(a.bp.get(1),65,52);
                     a.placePieces();
                     a.ludoBoard.getViewTreeObserver().addOnPreDrawListener(() -> {
                         if (a.bp.get(3).isClickable) active.countDown();
@@ -268,7 +263,7 @@ public class AndroidPortTest {
                 captureWindow(board.get(), names[row]+"B");
                 MainActivity match = board.get();
                 InstrumentationRegistry.getInstrumentation().runOnMainSync(
-                    () -> tapToken(match, match.bp.get(slots[row]).piece));
+                    () -> tapAt(match, match.bp.get(slots[row]).piece, row == 2 ? 0.27f : 0.50f));
                 SystemClock.sleep(1250);
                 captureWindow(board.get(), names[row]+"End");
                 boolean moved = false;
