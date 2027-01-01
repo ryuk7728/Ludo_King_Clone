@@ -54,6 +54,22 @@ public struct MatchSetup: Codable, Equatable, Sendable {
 
 #if DEBUG
 extension Game {
+    public static func denseMatch(_ index: Int) -> Game {
+        let cases = [[48, 47, 34, 35], [29, 28, 27, 26], [26, 26, 27, 27], [26, 26, 26, 27], [24, 25, 26, 27], [13, 14, 26, 27], [26, 26, 27, 28], [16, 15, 14, 13]]
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))
+        for (slot, step) in cases[index].enumerated() { game.tokens[slot].position = .moving(step) }
+        if index == 5 {
+            game.tokens[8].position = .moving(39)
+            game.tokens[12].position = .moving(26)
+            game.tokens[4].position = .moving(13)
+            game.tokens[13].position = .moving(39)
+        }
+        if index == 6 {
+            for i in 4...7 { game.tokens[i].position = .moving(13) }
+        }
+        return game
+    }
+
     // Green slot 0 is below slot 1, reversing the default sibling paint order.
     public static func neighborTestMatch(stacked: Bool) -> Game {
         var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic, firstSeat: .indigo))

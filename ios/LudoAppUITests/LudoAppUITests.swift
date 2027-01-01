@@ -237,6 +237,33 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 30), .completed)
     }
 
+    func testCrowding() {
+        continueAfterFailure = true
+        let cases: [(String, Int)] = [("near", 1), ("column", 1), ("pairs", 0), ("trio", 3), ("bend", 2), ("mixed", 0), ("crowd", 0), ("line", 2)]
+        for (i, test) in cases.enumerated() {
+            let app = XCUIApplication()
+            app.launchArguments = ["--test-session=\(UUID().uuidString)", "--density", String(i), "--rolls=2"]
+            app.launch()
+            let die = app.buttons["roll-die"]
+            waitForEnabled(die)
+            die.tap()
+            let chosen = app.buttons["board-token-3-\(test.1)"]
+            waitForEnabled(chosen)
+            capture(test.0, app)
+            Thread.sleep(forTimeInterval: 0.21)
+            capture(test.0 + "B", app)
+            let before = chosen.frame
+            chosen.tap()
+            waitForEnabled(die)
+            capture(test.0 + "End", app)
+            let after = chosen.frame
+            let change = hypot(after.midX - before.midX, after.midY - before.midY)
+            XCTAssertGreaterThan(change, 21, test.0)
+            print("DENSE_TAP", test.0, test.1, change)
+            app.terminate()
+        }
+    }
+
     func testNeighboringChoicesAndPair() {
         for stacked in [false, true] {
             let app = XCUIApplication()
