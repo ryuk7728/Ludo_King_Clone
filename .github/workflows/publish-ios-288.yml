@@ -1,0 +1,33 @@
+name: Publish verified iPhone 288 preview
+on:
+  push:
+    branches: [publish-ios-288]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: iPhone-unsigned
+          run-id: 53167916289
+          github-token: ${{ github.token }}
+          path: tested
+      - name: Check the tested source and package before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=ios-ludo-288
+          sha=667b3be52c4ef0303a7f2666daab09d343e64a3f
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" --jq .object.sha)" = "$sha"
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/164643096194" | jq -e --arg sha "$sha" '
+            .head_sha == $sha and
+            ([.steps[] | select(.conclusion == "success" and (.name == "Run game and storage tests" or .name == "Run iPhone 17 UI tests"))] | length == 2)'
+          cp tested/Ludo-unsigned.ipa Ludo-288-unsigned.ipa
+          echo '48857dee7d45b0f67a7f7f40054a7c0eaeb3a35d752d5edc8025b9ed04ee3e73  Ludo-288-unsigned.ipa' > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          gh release create "$tag" --verify-tag --prerelease --title "Ludo for iPhone · 288 (unsigned)" --notes-file .github/iphone-preview-288.md Ludo-288-unsigned.ipa SHA256SUMS
