@@ -23,6 +23,10 @@ import android.graphics.PorterDuff;
 import android.graphics.drawable.AnimationDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.MediaPlayer;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
+import android.graphics.drawable.GradientDrawable;
+import android.util.SparseIntArray;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -126,7 +130,11 @@ public class MainActivity extends AppCompatActivity {
     boolean isDiceMovableExtraChance = false;
     Dice d;
 
-    MediaPlayer diceRollSound, stepSound, congratulationSound;
+    MediaPlayer congratulationSound;
+    private SoundPool cues;
+    private final SparseIntArray cueIds = new SparseIntArray();
+    private final SparseIntArray streams = new SparseIntArray();
+    private BoardEffects.Burst burst;
     int sizeOfBox;
 
     float blockSize;
@@ -272,6 +280,7 @@ public class MainActivity extends AppCompatActivity {
                 readyToPick.setLayoutParams(params);
             }
             piece.setClipChildren(false);
+            pieceStandIcon.setImageDrawable(new BoardEffects.Foot());
             readyToPick.setImageDrawable(new SelectionRing());
             rotateAnimator = ObjectAnimator.ofFloat(readyToPick,"rotation",360,0);
             rotateAnimator.setDuration(motion.ringMillis());
@@ -285,6 +294,7 @@ public class MainActivity extends AppCompatActivity {
                     || currentPlayerDice < 1 || gameOver) {
                 return;
             }
+            cancelFrame();
             deadline = SystemClock.uptimeMillis();
             int roll = currentPlayerDice;
             currentPlayerDice = -1;
@@ -327,7 +337,7 @@ public class MainActivity extends AppCompatActivity {
             long began = deadline;
             deadline += duration;
             if (!settlingTurn && animationsEnabled()) {
-                piece.setElevation(100);
+                piece.setElevation(120);
                 frame = new Runnable() {
                     @Override public void run() {
                         float t = (SystemClock.uptimeMillis() - began) / (float) duration;
@@ -360,6 +370,7 @@ public class MainActivity extends AppCompatActivity {
 
         void die() {
             int capturedAt = currBlock;
+            int distance = (capturedAt - startPosition + 52) % 52;
             isAlive = false;
             isClickable = false;
             isReadyToEnterWinnerZone = false;
@@ -367,9 +378,35 @@ public class MainActivity extends AppCompatActivity {
             currWinnerBlock = 0;
             numberOfSteps = 0;
             checkAdjustments(capturedAt);
-            playEffect(R.raw.death);
-            piece.animate().translationX(defX).translationY(defY)
-                    .scaleX(pinScale).scaleY(pinScale).setDuration(motion.yardMillis()).start();
+            playCue(R.raw.death);
+            TokenPose yard = new TokenPose(defX, defY, pinScale);
+            if (settlingTurn || !animationsEnabled()) {
+                applyPose(yard);
+                return;
+            }
+            // Retrace the outer track quickly, then glide back into the correct yard slot.
+            long began = SystemClock.uptimeMillis();
+            int duration = motion.tokenMillis(1000);
+            piece.setElevation(110);
+            frame = new Runnable() {
+                @Override public void run() {
+                    float t = (SystemClock.uptimeMillis() - began) / (float) duration;
+                    if (t >= 1) {
+                        applyPose(yard);
+                        piece.setElevation(0);
+                        frame = null;
+                        return;
+                    }
+                    float left = Math.max(0, distance * (1 - t / .78f));
+                    int index = (int) left;
+                    TokenPose a = squarePose((startPosition + index) % 52);
+                    TokenPose b = squarePose((startPosition + index + 1) % 52);
+                    applyPose(t < .78f ? a.toward(b, left - index, blockSize, false)
+                            : a.toward(yard, (t - .78f) / .22f, blockSize, false));
+                    piece.postOnAnimation(this);
+                }
+            };
+            frame.run();
         }
 
         void updateElevation() {
@@ -385,6 +422,7 @@ public class MainActivity extends AppCompatActivity {
         void activeState()
         {
             isClickable = true;
+            piece.setElevation(100);
             rotateAnimator.setDuration(motion.ringMillis());
             if (animationsEnabled()) rotateAnimator.start();
             readyToPick.setVisibility(View.VISIBLE);
@@ -393,6 +431,7 @@ public class MainActivity extends AppCompatActivity {
         void inactiveState()
         {
             isClickable = false;
+            if (!isAlive) piece.setElevation(0);
             rotateAnimator.cancel();
             readyToPick.setVisibility(View.INVISIBLE);
             if(currBlock!=-1) {
@@ -402,11 +441,7 @@ public class MainActivity extends AppCompatActivity {
 
         void move(int n) {
             isClickable = false;
-            if (stepSound != null && foreground && !settlingTurn && isSoundOn) {
-                stepSound.seekTo(120);
-                stepSound.start();
-            }
-
+            playCue(R.raw.step);
             int previous = currBlock;
             if (isReadyToEnterWinnerZone) {
                 currBlock = winnerBlocks[currWinnerBlock++];
@@ -426,17 +461,18 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     isThisPlayerWon = false;
                     updateElevation();
-                    pauseSound(stepSound);
+
                     numberOfSteps++;
 
                     boolean isDeadChanceAvailable = false;
 
                     if (MatchRules.isSafeSquare(currBlock)) {
-                        playEffect(R.raw.safe);
+                        playCue(R.raw.safe);
                     } else if (currWinnerBlock > 0) {
                         if (currWinnerBlock > 5) {
                             hasCompletedItsPurpose = true;
-                            playEffect(R.raw.panta);
+                            playCue(R.raw.panta);
+                            celebrateHome(currBlock);
                             int finishedPieces = 0;
                             for (Piece candidate : getPiecesByColor(colour)) {
                                 if (candidate.hasCompletedItsPurpose) {
@@ -454,13 +490,9 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     checkAdjustments(currBlock);
-                    if(diceValue == 6 || currWinnerBlock>5 || isDeadChanceAvailable && !isThisPlayerWon) {
-                        isDiceMovableExtraChance = true;
-                        if (isBotPiece) {
-                            scheduleBot();
-                        } else {
-                            hintArrow.setVisibility(View.VISIBLE);
-                        }
+                    if (diceValue == 6 || currWinnerBlock > 5 || isDeadChanceAvailable) {
+                        if (isDeadChanceAvailable) scheduleTurn(this::extraRoll, motion.tokenMillis(1000));
+                        else extraRoll();
                     } else {
                         switchPlayers();
                     }
@@ -469,6 +501,12 @@ public class MainActivity extends AppCompatActivity {
         }
 
 
+
+        private void extraRoll() {
+            isDiceMovableExtraChance = true;
+            if (isBotPiece) scheduleBot();
+            else hintArrow.setVisibility(View.VISIBLE);
+        }
 
         public boolean check(int diceValue) {
             boolean canMove = !hasCompletedItsPurpose && !isThisPlayerWon
@@ -480,6 +518,14 @@ public class MainActivity extends AppCompatActivity {
             }
             return canMove;
         }
+    }
+
+    private void celebrateHome(int square) {
+        if (!foreground || settlingTurn || !animationsEnabled()) return;
+        if (burst != null) burst.stop();
+        burst = new BoardEffects.Burst(boardFrame, x[square] + blockSize / 2,
+                ludoBoard.getTop() + y[square] + blockSize / 2);
+        burst.start();
     }
 
     private void finishPlayer(Piece piece) {
@@ -502,7 +548,12 @@ public class MainActivity extends AppCompatActivity {
                     recordComputerResult(loser.isBot);
                 }
                 showLastPlace(loser);
-                showGameOverScreen();
+                if (gametype != 3) checkPantaAdjustments(winner.color, piece.currBlock);
+                redHomeBlink.clearAnimation();
+                redHomeBlink.setVisibility(GONE);
+                // Leave the ranking and chime on the board before the results take over.
+                gameOver = true;
+                scheduleTurn(this::showGameOverScreen, 1750);
                 return;
             }
         }
@@ -535,7 +586,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showLastPlace(Player loser) {
-        hideThisPlayerDiceBg(loser.index + 1);
+
         Drawable icon = getPieceDrawableByColor(loser.color);
         if (nop == 2) {
             wlistcrown2.setVisibility(View.INVISIBLE);
@@ -627,14 +678,10 @@ public class MainActivity extends AppCompatActivity {
         mainDiceImageView.setVisibility(GONE);
         hintArrow.setVisibility(GONE);
 
-        if (isSoundOn) {
-            congratulationSound = MediaPlayer.create(this, R.raw.congratulations);
-            if (congratulationSound != null) {
-                congratulationSound.setLooping(true);
-                if (foreground && !settlingTurn) {
-                    congratulationSound.start();
-                }
-            }
+        congratulationSound = MediaPlayer.create(this, R.raw.congratulations);
+        if (congratulationSound != null) {
+            congratulationSound.setLooping(true);
+            if (isSoundOn && foreground && !settlingTurn) congratulationSound.start();
         }
 
         ImageView imageView = findViewById(R.id.fireworksview);
@@ -662,7 +709,6 @@ public class MainActivity extends AppCompatActivity {
                     addCurrentPlayerToCongratsList(colour, playername, currentWinnerPosition);
                 }
 
-                hideThisPlayerDiceBg(1);
                 break;
             case 2:
                 crownIndex2.setVisibility(View.VISIBLE);
@@ -674,7 +720,7 @@ public class MainActivity extends AppCompatActivity {
                 else {
                     addCurrentPlayerToCongratsList(colour, playername, currentWinnerPosition);
                 }
-                hideThisPlayerDiceBg(2);
+
                 break;
             case 3:
                 crownIndex3.setVisibility(View.VISIBLE);
@@ -686,14 +732,14 @@ public class MainActivity extends AppCompatActivity {
                 else {
                     addCurrentPlayerToCongratsList(colour, playername, currentWinnerPosition);
                 }
-                hideThisPlayerDiceBg(3);
+
                 break;
             case 4:
                 crownIndex4.setVisibility(View.VISIBLE);
                 findViewById(R.id.winnerindexnumber4).setVisibility(View.VISIBLE);
                 ((ImageView)findViewById(R.id.winnerindexnumber4)).setImageDrawable(getWinnerNumberDrawableByNumber(currentWinnerPosition));
                 addCurrentPlayerToCongratsList(colour,playername,currentWinnerPosition);
-                hideThisPlayerDiceBg(4);
+
                 break;
         }
         currentWinnerPosition++;
@@ -798,15 +844,15 @@ public class MainActivity extends AppCompatActivity {
                 break;
             }
         }
-        return squarePose(square).slot(group.indexOf(mover), group.size(), blockSize);
+        return squarePose(square).place(square, group.indexOf(mover), group.size(), blockSize);
     }
 
     private void arrange(int square, List<Piece> group) {
         for (int i = 0; i < group.size(); i++) {
             Piece token = group.get(i);
-            token.applyPose(squarePose(square).slot(i, group.size(), blockSize));
+            token.applyPose(squarePose(square).place(square, i, group.size(), blockSize));
             token.updateElevation();
-            token.piece.setElevation(token.piece.getElevation() + i * 0.05f);
+            token.piece.setElevation((token.isClickable ? 100 : token.piece.getElevation()) + i * 0.05f);
         }
     }
 
@@ -850,14 +896,14 @@ public class MainActivity extends AppCompatActivity {
             this.diceImgView = diceImgView;
             this.numberOfPlayers = nop;
             diceAnimationDrawable = new AnimationDrawable();
-            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0001,null),50);
-            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0002,null),50);
-            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0003,null),50);
-            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0004,null),50);
-            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0005,null),50);
-            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0006,null),50);
-            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0007,null),50);
-            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0008,null),50);
+            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0001,null),48);
+            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0002,null),48);
+            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0003,null),48);
+            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0004,null),48);
+            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0005,null),48);
+            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0006,null),48);
+            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0007,null),48);
+            diceAnimationDrawable.addFrame(ResourcesCompat.getDrawable(getResources(),R.drawable.dice0008,null),48);
 
             tLeftLayout = findViewById(R.id.tleftdicebg);
             tRightLayout = findViewById(R.id.trightdicebg);
@@ -998,15 +1044,12 @@ public class MainActivity extends AppCompatActivity {
             isDiceClickable = false;
             isDiceMovableExtraChance = false;
             hintArrow.setVisibility(GONE);
-            if (isSoundOn && diceRollSound != null) {
-                diceRollSound.seekTo(5);
-                diceRollSound.start();
-            }
+            playCue(R.raw.diceroll);
             mainDiceImageView.setImageDrawable(diceAnimationDrawable);
             diceAnimationDrawable.setOneShot(true);
             diceAnimationDrawable.start();
             int roll = diceRandom.nextInt(6) + 1;
-            scheduleTurn(() -> finishRoll(roll), 352);
+            scheduleTurn(() -> finishRoll(roll), 384);
         }
 
         void displayFace(int face) {
@@ -1188,8 +1231,14 @@ public class MainActivity extends AppCompatActivity {
 
             redHomeBlink.setLayoutParams(lp);
 
-            Animation blink = AnimationUtils.loadAnimation(MainActivity.this, R.anim.blinkanimation);
-            redHomeBlink.startAnimation(blink);
+            GradientDrawable shade = new GradientDrawable();
+            shade.setSize(lp.width, lp.height);
+            shade.setStroke(Math.round(blockSize), 0x70000000);
+            redHomeBlink.setImageDrawable(shade);
+            if (animationsEnabled()) {
+                Animation blink = AnimationUtils.loadAnimation(MainActivity.this, R.anim.blinkanimation);
+                redHomeBlink.startAnimation(blink);
+            } else redHomeBlink.setAlpha(.55f);
         }
 
 
@@ -1506,6 +1555,8 @@ public class MainActivity extends AppCompatActivity {
             public void onClick(View view) {
                 if(isSoundOn) {
                     isSoundOn = false;
+                    stopCues();
+                    releaseEffects();
                     sharedPreferences.edit().putBoolean("sound",false).apply();
                     ingamesoundbtn.setImageDrawable(ResourcesCompat.getDrawable(getResources(),R.drawable.soundoff,null));
                     if(congratulationSound!=null) { if(congratulationSound.isPlaying()) { congratulationSound.pause(); } }
@@ -1692,6 +1743,8 @@ public class MainActivity extends AppCompatActivity {
             public void onClick(View view) {
                 if(isSoundOn) {
                     isSoundOn = false;
+                    stopCues();
+                    releaseEffects();
                     sharedPreferences.edit().putBoolean("sound",false).apply();
                     congratssoundbtn.setImageDrawable(ResourcesCompat.getDrawable(getResources(),R.drawable.soundoff,null));
                     if(congratulationSound!=null) { if(congratulationSound.isPlaying()) { congratulationSound.pause(); } }
@@ -1942,6 +1995,18 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void playCue(int effect) {
+        if (!foreground || settlingTurn || !isSoundOn) return;
+        int active = streams.get(effect);
+        if (active != 0) cues.stop(active);
+        streams.put(effect, cues.play(cueIds.get(effect), 1f, 1f, 1, 0, 1f));
+    }
+
+    private void stopCues() {
+        for (int i = 0; i < streams.size(); i++) cues.stop(streams.valueAt(i));
+        streams.clear();
+    }
+
     private void playEffect(int effect) {
         if (!foreground || settlingTurn || !isSoundOn) {
             return;
@@ -2022,8 +2087,8 @@ public class MainActivity extends AppCompatActivity {
                     piece.rotateAnimator.cancel();
                 }
             }
-            pauseSound(diceRollSound);
-            pauseSound(stepSound);
+            if (burst != null) burst.stop();
+            stopCues();
             pauseSound(congratulationSound);
             releaseEffects();
         }
@@ -2037,12 +2102,7 @@ public class MainActivity extends AppCompatActivity {
             boardLayoutDialog.dismiss();
         }
         stopEverything();
-        if (diceRollSound != null) {
-            diceRollSound.release();
-        }
-        if (stepSound != null) {
-            stepSound.release();
-        }
+        if (cues != null) cues.release();
         super.onDestroy();
     }
 
@@ -2428,8 +2488,12 @@ public class MainActivity extends AppCompatActivity {
         wBlocks64 = new int[] {64, 65, 66, 67, 68, 69};
         wBlocks70 = new int[] {70, 71, 72, 73, 74, 75};
 
-        diceRollSound = MediaPlayer.create(this, R.raw.diceroll);
-        stepSound = MediaPlayer.create(this, R.raw.step);
+        AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+        cues = new SoundPool.Builder().setAudioAttributes(attributes).setMaxStreams(6).build();
+        for (int cue : new int[]{R.raw.step, R.raw.death, R.raw.diceroll, R.raw.safe, R.raw.panta}) {
+            cueIds.put(cue, cues.load(this, cue, 1));
+        }
 
         if(isSoundOn) {
             ingamesoundbtn.setImageDrawable(ResourcesCompat.getDrawable(getResources(),R.drawable.soundon,null));
@@ -2597,10 +2661,30 @@ public class MainActivity extends AppCompatActivity {
         }
 
         float total = size * 0.4f;
+        // Use the same board-relative tray geometry as the iOS match stage.
+        float unit = Math.min(displayMetrics.density, size / 416f);
+        for (int id : new int[]{R.id.tleftdicebg, R.id.trightdicebg, R.id.bleftdicebg, R.id.brightdicebg}) {
+            ConstraintLayout tray = findViewById(id);
+            ConstraintLayout.LayoutParams layout = (ConstraintLayout.LayoutParams) tray.getLayoutParams();
+            layout.width = Math.round(115 * unit);
+            layout.height = Math.round(62 * unit);
+            if (id == R.id.tleftdicebg || id == R.id.bleftdicebg) layout.setMarginStart(Math.round(17 * unit));
+            else layout.setMarginEnd(Math.round(17 * unit));
+            if (id == R.id.tleftdicebg || id == R.id.trightdicebg) layout.bottomMargin = Math.round(5 * unit) - dp(30);
+            else layout.topMargin = Math.round(5 * unit);
+            tray.getChildAt(0).getLayoutParams().width = Math.round(50 * unit);
+            tray.getChildAt(0).getLayoutParams().height = Math.round(40 * unit);
+            tray.requestLayout();
+        }
+        ConstraintLayout.LayoutParams face = (ConstraintLayout.LayoutParams) mainDiceImageView.getLayoutParams();
+        face.width = Math.round(74 * unit);
+        face.height = Math.round(85 * unit);
+        face.bottomMargin = Math.round(5 * unit);
+        mainDiceImageView.requestLayout();
         // Align the base of the 41dp pin (or the disc center) to the cell center.
         pivotX = dp(34) / 2f;
         pivotY = normalPiece ? dp(41) - dp(18) + dp(27) / 2f : dp(41) / 2f;
-        pinScale = normalPiece ? 1.49f * blockSize / dp(41) : 0.745f * 1.15f * blockSize / dp(34);
+        pinScale = normalPiece ? 1.56f * blockSize / dp(41) : 0.745f * 1.15f * blockSize / dp(34);
 
         crownIndex1.getLayoutParams().height = (int) total;
         crownIndex1.getLayoutParams().width = (int) total;
@@ -2611,6 +2695,13 @@ public class MainActivity extends AppCompatActivity {
         crownIndex4.getLayoutParams().height = (int) total;
         crownIndex4.getLayoutParams().width = (int) total;
 
+        for (int id : new int[]{R.id.winnerindexnumber1, R.id.winnerindexnumber2,
+                R.id.winnerindexnumber3, R.id.winnerindexnumber4}) {
+            ConstraintLayout.LayoutParams rank = (ConstraintLayout.LayoutParams) findViewById(id).getLayoutParams();
+            rank.width = Math.round(blockSize * .99f);
+            rank.height = Math.round(blockSize * 1.34f);
+            rank.topMargin = Math.round(blockSize * 1.57f);
+        }
         p1exitbox.getLayoutParams().height = (int) (total * 0.985);
         p2exitbox.getLayoutParams().height = (int) (total * 0.985);
         p3exitbox.getLayoutParams().height = (int) (total * 0.985);
@@ -2622,6 +2713,8 @@ public class MainActivity extends AppCompatActivity {
 
         for (TextView name : new TextView[]{playername1, playername2, playername3, playername4}) {
             name.getLayoutParams().width = (int) total;
+            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, blockSize * .655f);
+            name.setShadowLayer(blockSize * .048f, 0, blockSize * .025f, 0xff000000);
         }
         if(gametype!=4) {
             playername1.getLayoutParams().height = (int) (total);
@@ -2703,11 +2796,14 @@ public class MainActivity extends AppCompatActivity {
                 piece.defY = yard[i][1];
                 piece.cancelFrame();
                 piece.piece.animate().cancel();
+                if (!piece.isAlive && !piece.isClickable) piece.piece.setElevation(0);
                 piece.piece.setPivotX(pivotX);
                 piece.piece.setPivotY(pivotY);
-                float ringScale = 0.745f * 1.36f * blockSize / (dp(27) * pinScale);
+                float ringScale = 0.745f * 1.45f * blockSize / (dp(27) * pinScale);
                 piece.readyToPick.setScaleX(ringScale);
                 piece.readyToPick.setScaleY(ringScale);
+                piece.pieceStandIcon.setScaleX(ringScale);
+                piece.pieceStandIcon.setScaleY(ringScale);
                 piece.applyPose(piece.isAlive ? squarePose(piece.currBlock)
                         : new TokenPose(piece.defX, piece.defY, pinScale));
                 if (piece.isAlive) {

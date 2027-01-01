@@ -87,8 +87,7 @@
             android:layout_height="150dp"
             android:layout_alignParentEnd="true"
             android:layout_alignParentBottom="true"
-            android:visibility="invisible"
-            app:srcCompat="@drawable/box" />
+            android:visibility="invisible" />
 
         <View
             android:id="@+id/step1"

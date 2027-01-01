@@ -135,6 +135,14 @@ public class AndroidPortTest {
             scenario.onActivity(activity -> {
                 assertEquals("blue", activity.currentPlayerColor);
                 assertEquals(6, activity.currentPlayerDice);
+                for (MainActivity.Piece token : activity.bp) {
+                    assertTrue(token.readyToPick.getDrawable() instanceof SelectionRing);
+                    assertTrue(token.pieceStandIcon.getDrawable() instanceof BoardEffects.Foot);
+                    assertEquals(View.VISIBLE, token.readyToPick.getVisibility());
+                }
+                for (MainActivity.Piece token : activity.gp) {
+                    assertEquals(View.INVISIBLE, token.readyToPick.getVisibility());
+                }
                 assertTrue(activity.bp.get(0).piece.performClick());
             });
             waitFor(scenario, activity -> activity.d.canRoll());
@@ -248,6 +256,8 @@ public class AndroidPortTest {
                 assertEquals("First", activity.wlistname1.getText().toString());
                 assertEquals(View.GONE, activity.mainDiceImageView.getVisibility());
                 assertTrue(activity.bp.get(0).hasCompletedItsPurpose);
+                assertEquals(View.VISIBLE, activity.crownIndex1.getVisibility());
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.bleftdicebg).getVisibility());
             });
         }
     }
@@ -383,7 +393,7 @@ public class AndroidPortTest {
             scenario.recreate();
             scenario.onActivity(activity -> {
                 assertTrue(activity.motion.slide);
-                assertEquals(286, activity.motion.stepMillis());
+                assertEquals(397, activity.motion.stepMillis());
                 assertEquals(1216, activity.motion.ringMillis());
             });
             rollAndPickBluePiece(scenario, 6);
@@ -394,7 +404,7 @@ public class AndroidPortTest {
                 assertEquals(74f, activity.boardLayoutDialog.<Slider>findViewById(R.id.ring_speed).getValue(), 0f);
                 activity.boardLayoutDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
                         .performClick();
-                assertEquals(180, activity.motion.stepMillis());
+                assertEquals(250, activity.motion.stepMillis());
                 assertEquals(900, activity.motion.ringMillis());
                 assertFalse(activity.motion.slide);
             });

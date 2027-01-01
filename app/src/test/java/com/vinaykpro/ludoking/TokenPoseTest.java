@@ -10,13 +10,26 @@ public class TokenPoseTest {
         assertSame(a, a.toward(b, 0, 100, true));
         TokenPose peak = a.toward(b, 0.5f, 100, true);
         assertEquals(50, peak.x, 0.001f);
-        assertEquals(-10, peak.y, 0.001f);
-        assertEquals(1.22f, peak.scale, 0.001f);
+        assertEquals(-8, peak.y, 0.001f);
+        assertEquals(1.44f, peak.scale, 0.001f);
         assertEquals(0, a.toward(b, 0.5f, 100, false).y, 0);
         for (int count = 1; count <= 16; count++) {
             TokenPose slot = b.slot(count - 1, count, 100);
             assertSame(slot, a.toward(slot, 1, 100, true));
             assertSame(slot, a.toward(slot, 1.1f, 100, false));
+        }
+    }
+
+    @Test public void homePinsLineUpAcrossTheirOwnLane() {
+        TokenPose center = new TokenPose(100, 200, 1);
+        for (int square : new int[]{57, 63, 69, 75}) {
+            for (int i = 0; i < 4; i++) {
+                TokenPose pin = center.place(square, i, 4, 100);
+                assertEquals(0.25f, pin.scale, 0);
+                if (square == 57 || square == 69) assertEquals(200, pin.y, 0);
+                else assertEquals(100, pin.x, 0);
+                assertTrue(Math.abs(pin.x - 100) + Math.abs(pin.y - 200) < 38);
+            }
         }
     }
 

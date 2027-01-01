@@ -21,11 +21,11 @@ final class MotionSettings {
     }
 
     int stepMillis() {
-        return tokenMillis(180);
+        return tokenMillis(250);
     }
 
     int yardMillis() {
-        return tokenMillis(360);
+        return tokenMillis(250);
     }
 
     int ringMillis() {

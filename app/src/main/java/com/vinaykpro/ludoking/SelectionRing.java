@@ -20,14 +20,14 @@ final class SelectionRing extends Drawable {
     @Override public void draw(Canvas canvas) {
         Rect bounds = getBounds();
         float side = Math.min(bounds.width(), bounds.height());
-        float r = side * 0.435f;
+        float r = side * 0.44f;
         float x = bounds.exactCenterX(), y = bounds.exactCenterY();
         for (int pass = 0; pass < 2; pass++) {
             paint.setColor(pass == 0 ? 0xff000000 : 0xffffffff);
-            paint.setAlpha(pass == 0 ? Math.round(alpha * 0.45f) : alpha);
-            paint.setStrokeWidth(side * (pass == 0 ? 0.12f : 0.075f));
-            for (int angle = 0; angle < 360; angle += 40) {
-                canvas.drawArc(x - r, y - r, x + r, y + r, angle, 17, false, paint);
+            paint.setAlpha(pass == 0 ? Math.round(alpha * 0.78f) : alpha);
+            paint.setStrokeWidth(side * (pass == 0 ? 0.115f : 0.084f));
+            for (int angle = 0; angle < 7; angle++) {
+                canvas.drawArc(x - r, y - r, x + r, y + r, angle * (360f / 7), 19, false, paint);
             }
         }
     }
