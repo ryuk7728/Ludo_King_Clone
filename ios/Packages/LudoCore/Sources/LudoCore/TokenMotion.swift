@@ -10,12 +10,21 @@ public struct PinPose: Equatable, Sendable {
         self.size = size
     }
 
+    // A full 1.08-cell ring crosses its cell boundary. When choices touch,
+    // reserve a gap even at the round ends of the rotating strokes.
+    public static let neighborScale = 0.84
+
+    public static func hasNeighbor(_ point: BoardPoint, among choices: Set<BoardPoint>) -> Bool {
+        choices.contains { abs($0.row - point.row) + abs($0.column - point.column) == 1 }
+    }
+
     public init(point: BoardPoint, turns: Int, index: Int = 0, count: Int = 1,
-                selected: Bool = false, activeCount: Int = 0) {
+                selected: Bool = false, activeCount: Int = 0, adjacent: Bool = false) {
         let rotated = (0..<turns).reduce(point) { p, _ in BoardPoint(p.column, 14 - p.row) }
         let x = rotated.column + 0.5, y = rotated.row + 0.5
+        let fullSize = selected && adjacent ? Self.neighborScale : 1.0
         guard count > 1 else {
-            self.init(x: x, y: y, size: 0.745)
+            self.init(x: x, y: y, size: 0.745 * fullSize)
             return
         }
         // Use screen coordinates so rotating the board keeps each line across its lane.
@@ -29,7 +38,7 @@ public struct PinPose: Equatable, Sendable {
         let spacing = finished ? 0.98 / Double(count) : 0.55 * factor
         let along = (Double(index % width) - Double(inRow - 1) / 2) * spacing
         let across = (Double(row) - Double(lines - 1) / 2) * 0.95 / Double(lines)
-        let zoom = selected ? (activeCount == 1 ? 1 : min(1, factor * 1.45)) : factor
+        let zoom = selected && activeCount == 1 ? fullSize : factor
         self.init(x: x + (horizontal ? along : across), y: y + (horizontal ? across : along),
                   size: 0.745 * zoom)
     }
@@ -38,16 +47,19 @@ public struct PinPose: Equatable, Sendable {
         let point = Board.point(for: token)
         let seats = game.playingSeats
         let group = game.tokens.filter { seats.contains($0.seat) && Board.point(for: $0) == point }
-        let legal = Set(game.legalMoves.map(\.id))
+        let choices = game.legalMoves
+        let legal = Set(choices.map(\.id))
         self.init(point: point, turns: 3 - game.setup.firstSeat.rawValue,
                   index: group.firstIndex(of: token) ?? 0, count: max(1, group.count),
-                  selected: legal.contains(token.id), activeCount: group.filter { legal.contains($0.id) }.count)
+                  selected: legal.contains(token.id), activeCount: group.filter { legal.contains($0.id) }.count,
+                  adjacent: Self.hasNeighbor(point, among: Set(choices.map(Board.point(for:)))))
     }
 
     // Keep the smaller heads visible even when the playable pin grows behind them.
     public func depth(selected: Bool, hasSelection: Bool, index: Int) -> Double {
-        let layer = hasSelection ? (selected ? 100.0 : 101.0) : floor(y) + 1
-        return layer + Double(index) * 0.04
+        // Allocate a full layer per row, including the local badge and slot offsets.
+        let layer = hasSelection ? 100 + floor(y) + (selected ? 0 : 0.64) : floor(y) + 1
+        return layer + Double(index) * 0.02
     }
 
     fileprivate func toward(_ end: Self, fraction: Double, lift: Double, scale: Double) -> Self {

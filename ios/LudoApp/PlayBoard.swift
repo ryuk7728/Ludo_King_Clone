@@ -15,7 +15,9 @@ struct PlayBoard: View {
 
     var body: some View {
         let cell = side / Double(Board.gridSize)
-        let legal = Set(game.legalMoves.map(\.id))
+        let choices = game.legalMoves
+        let legal = Set(choices.map(\.id))
+        let squares = Set(choices.map(Board.point(for:)))
         let tokens = game.tokens.filter { game.playingSeats.contains($0.seat) }
         // Once a piece leaves a stack, its former neighbors can occupy the vacated space.
         let groups = Dictionary(grouping: tokens.filter { $0.id != motion?.id }, by: Board.point(for:))
@@ -38,7 +40,7 @@ struct PlayBoard: View {
             }
             ForEach(tokens) { token in
                 let cluster = groups[Board.point(for: token)] ?? [token]
-                piece(token, cluster: cluster, legal: legal, turns: turns, cell: cell)
+                piece(token, cluster: cluster, legal: legal, squares: squares, turns: turns, cell: cell)
             }
             ForEach(game.playingSeats, id: \.self) { seat in
                 let quadrant = (seat.rawValue + turns) % 4
@@ -83,19 +85,27 @@ struct PlayBoard: View {
         .accessibilityIdentifier("ludo-board")
     }
 
-    private func piece(_ token: Token, cluster: [Token], legal: Set<Token.ID>,
+    private func piece(_ token: Token, cluster: [Token], legal: Set<Token.ID>, squares: Set<BoardPoint>,
                        turns: Int, cell: Double) -> some View {
         let movement = motion?.id == token.id ? motion : nil
         let index = cluster.firstIndex(of: token) ?? 0
-        let active = acceptingMoves ? cluster.filter { legal.contains($0.id) }.count : 0
+        let playable = acceptingMoves ? cluster.filter { legal.contains($0.id) } : []
+        let active = playable.count
         let selectable = acceptingMoves && legal.contains(token.id)
-        let still = PinPose(point: Board.point(for: token), turns: turns,
-                            index: index, count: cluster.count, selected: selectable, activeCount: active)
+        let point = Board.point(for: token)
+        let adjacent = active > 0 && PinPose.hasNeighbor(point, among: squares)
+        let still = PinPose(point: point, turns: turns, index: index, count: cluster.count,
+                            selected: selectable, activeCount: active, adjacent: adjacent)
+        // One ring per move. All legal buttons remain active on a shared square.
+        let anchor = active > 1 || adjacent ? PinPose(point: point, turns: turns) : still
+        let ring = playable.first?.id == token.id ? anchor : nil
+        let diameter = 0.745 * 1.45 * cell * (adjacent ? PinPose.neighborScale : 1)
         let depth = still.depth(selected: selectable, hasSelection: active > 0, index: index)
         let reflow: Animation? = reduceMotion || movement != nil ? nil
             : .easeInOut(duration: 0.12 / preferences.tokenSpeed)
         return TimelineView(.animation(paused: movement == nil)) { _ in
-            pin(token, pose: movement?.pose ?? still, cell: cell, selectable: selectable)
+            pin(token, pose: movement?.pose ?? still, cell: cell, selectable: selectable,
+                ring: ring, ringDiameter: diameter)
         }
         .frame(width: side, height: side)
         .animation(reflow, value: cluster.count)
@@ -110,7 +120,8 @@ struct PlayBoard: View {
         }
     }
 
-    private func pin(_ token: Token, pose: PinPose, cell: Double, selectable: Bool) -> some View {
+    private func pin(_ token: Token, pose: PinPose, cell: Double, selectable: Bool,
+                     ring: PinPose?, ringDiameter: Double) -> some View {
         let distance = pose.size * cell
         let pinHeight = distance * (1.56 / 0.745)
         // Compress only the artwork, preserving the cell center as the pivot of both rings.
@@ -135,10 +146,10 @@ struct PlayBoard: View {
                     }
                 }
                 .background {
-                    if selectable {
+                    if let ring {
                         SelectionRing(preferences: preferences, epoch: ringEpoch, offset: ringOffset)
-                            .frame(width: distance * 1.45, height: distance * 1.45)
-                            .offset(y: baseOffset)
+                            .frame(width: ringDiameter, height: ringDiameter)
+                            .offset(x: (ring.x - pose.x) * cell, y: baseOffset + (ring.y - pose.y) * cell)
                     }
                 }
                 .contentShape(Rectangle())

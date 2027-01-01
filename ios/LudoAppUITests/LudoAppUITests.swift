@@ -237,6 +237,29 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 30), .completed)
     }
 
+    func testNeighboringChoicesAndPair() {
+        for stacked in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--test-session=\(UUID().uuidString)", "--neighbors", "--rolls=2"]
+            if stacked { app.launchArguments.append("--pair") }
+            app.launch()
+            let die = app.buttons["roll-die"]
+            waitForEnabled(die)
+            if stacked { capture("pair", app) }
+            die.tap()
+            let upper = app.buttons["board-token-1-1"]
+            let lower = app.buttons["board-token-1-0"]
+            waitForEnabled(upper)
+            waitForEnabled(lower)
+            capture(stacked ? "pairSelected" : "neighbors", app)
+            let chosen = stacked ? lower : upper
+            chosen.tap()
+            waitForEnabled(die)
+            XCTAssertEqual(upper.value as? String, stacked ? "On start square" : "On the board")
+            app.terminate()
+        }
+    }
+
     func testSharedPinCanCaptureAndLeaveGreenVisible() {
         let app = launch(rolls: "3,5", shared: true)
         let die = app.buttons["roll-die"]

@@ -54,6 +54,18 @@ public struct MatchSetup: Codable, Equatable, Sendable {
 
 #if DEBUG
 extension Game {
+    // Green slot 0 is below slot 1, reversing the default sibling paint order.
+    public static func neighborTestMatch(stacked: Bool) -> Game {
+        var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic, firstSeat: .indigo))
+        game.turn = .jade
+        game.tokens[0].position = .moving(0)
+        game.tokens[1].position = .moving(0)
+        for (index, progress) in [1, 0, stacked ? 0 : 6, 7].enumerated() {
+            game.tokens[4 + index].position = .moving(progress)
+        }
+        return game
+    }
+
     /// Blue shares its start with green and can capture red in three steps.
     public static func captureTestMatch() -> Game {
         var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))

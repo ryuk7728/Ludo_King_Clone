@@ -135,6 +135,7 @@ final class GameSession {
         #if DEBUG
         if directory != support, game == nil {
             if args.contains("--near-finish") { start(Game.finishingTestMatch()) }
+            else if args.contains("--neighbors") { start(Game.neighborTestMatch(stacked: args.contains("--pair"))) }
             else if args.contains("--shared-test") { start(Game.captureTestMatch()) }
             else if recordDemoAudio {
                 try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory

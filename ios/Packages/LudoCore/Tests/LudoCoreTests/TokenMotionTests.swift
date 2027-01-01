@@ -108,6 +108,27 @@ struct TokenMotionTests {
     }
 
     #if DEBUG
+    @Test func touchingChoicesKeepTheirHeadsAndOneCellFootprint() {
+        var game = Game.neighborTestMatch(stacked: false)
+        #expect(game.isValidSnapshot)
+        #expect(game.roll(2) == .choose)
+        let lower = PinPose(token: game.tokens[4], game: game)
+        let upper = PinPose(token: game.tokens[5], game: game)
+        #expect(lower.y == upper.y + 1)
+        #expect(lower.depth(selected: true, hasSelection: true, index: 0)
+              > upper.depth(selected: false, hasSelection: true, index: 15))
+        for pin in game.legalMoves {
+            let pose = PinPose(token: pin, game: game)
+            #expect(pose.size * 1.45 * (0.88 + 0.134) < 0.93)
+        }
+        var pair = Game.neighborTestMatch(stacked: true)
+        let first = PinPose(token: pair.tokens[5], game: pair)
+        #expect(pair.roll(2) == .choose)
+        #expect(PinPose(token: pair.tokens[5], game: pair) == first)
+        #expect(PinPose(token: pair.tokens[6], game: pair).x > first.x)
+        #expect(PinPose(token: pair.tokens[7], game: pair).size == 0.745)
+    }
+
     @Test func selectedPinComesForwardBeforeCapture() {
         var game = Game.captureTestMatch()
         #expect(game.isValidSnapshot)
