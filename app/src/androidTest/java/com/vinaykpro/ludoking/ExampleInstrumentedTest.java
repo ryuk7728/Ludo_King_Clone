@@ -22,5 +22,6 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assertEquals("com.vinaykpro.ludoking", appContext.getPackageName());
+        assertEquals("Ludo", appContext.getApplicationInfo().loadLabel(appContext.getPackageManager()).toString());
     }
 }

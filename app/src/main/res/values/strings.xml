@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ludo King Clone by Vinaykpro</string>
+    <string name="app_name">Ludo</string>
     <string name="profilenote">*Your country name &amp; Flag will be shown to other players when you play online multiplayer</string>
     <string name="match_menu">Match menu</string>
     <string name="board_layout_title">Board &amp; motion</string>
