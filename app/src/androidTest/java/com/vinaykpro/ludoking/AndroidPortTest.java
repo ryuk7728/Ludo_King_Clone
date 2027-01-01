@@ -233,6 +233,43 @@ public class AndroidPortTest {
         }
     }
 
+    private void exportScreen(String name) throws Exception {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        SystemClock.sleep(600);
+        captureBoard(name);
+    }
+
+    @Test
+    public void exportMenuScreensForComparison() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        android.content.SharedPreferences profile = context.getSharedPreferences("LudoModUser", Context.MODE_PRIVATE);
+        assertTrue(profile.edit().putBoolean("logged", false).commit());
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            exportScreen("guest");
+            home.onActivity(h -> h.playasguestbtn.performClick());
+            exportScreen("profile");
+        } finally {
+            assertTrue(profile.edit().putBoolean("logged", true).commit());
+        }
+        try (ActivityScenario<HomeActivity> home = ActivityScenario.launch(HomeActivity.class)) {
+            exportScreen("home");
+            home.onActivity(h -> h.settingsbtn.performClick());
+            exportScreen("settings");
+            home.onActivity(h -> h.stgsbackbtn.performClick());
+            home.onActivity(h -> h.passnplay.performClick());
+            exportScreen("select");
+            home.onActivity(h -> h.pnpnext.performClick());
+            exportScreen("setup");
+        }
+        try (ActivityScenario<MainActivity> game = launchMatch(1, 2)) {
+            waitFor(game, a -> a.d.canRoll());
+            exportScreen("board");
+            roll(game, 6);
+            waitFor(game, a -> a.bp.get(0).isClickable);
+            exportScreen("six");
+        }
+    }
+
     private void captureBoard(String name) throws java.io.IOException {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         android.graphics.Bitmap screen = runner.getUiAutomation().takeScreenshot();
@@ -331,13 +368,14 @@ public class AndroidPortTest {
     }
 
     @Test
-    public void completeQuickMatchShowsWinnerAndRestoresResults() {
+    public void completeQuickMatchShowsWinnerAndRestoresResults() throws Exception {
         try (ActivityScenario<MainActivity> scenario = launchMatch(3, 2)) {
             for (int step = 0; step < 9; step++) {
                 rollAndPickBluePiece(scenario, 6);
             }
             rollAndPickBluePiece(scenario, 2);
             waitFor(scenario, activity -> activity.congratulationslayout.getVisibility() == View.VISIBLE);
+            exportScreen("results");
             scenario.recreate();
             scenario.onActivity(activity -> {
                 assertEquals(View.VISIBLE, activity.congratulationslayout.getVisibility());
