@@ -682,6 +682,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showGameOverScreen() {
+        new SavedMatch(this).clearIfCurrent(getIntent());
         gameOver = true;
         stopEverything();
         congratulationslayout.setVisibility(View.VISIBLE);
@@ -1556,6 +1557,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+        findViewById(R.id.save_game).setOnClickListener(view -> requestSave());
         findViewById(R.id.board_layout_menu_item).setOnClickListener(view -> showBoardLayout());
 
         menuremoveplayersbtn.setOnClickListener(new View.OnClickListener() {
@@ -1847,7 +1849,8 @@ public class MainActivity extends AppCompatActivity {
                 stopEverything();
                 Intent i = getIntent();
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                i.putExtras(i.getExtras());
+                i.removeExtra(SavedMatch.STATE);
+                i.removeExtra(SavedMatch.ID);
                 startActivity(i);
                 overridePendingTransition(0,0);
                 finish();
@@ -1895,7 +1898,8 @@ public class MainActivity extends AppCompatActivity {
         placePieces();
         d = new Dice(mainDiceImageView, nop, color);
         GameWindow.configure(this, completeBackground, false, this::resizeBoardToWindow);
-        Bundle match = savedInstanceState == null ? null : savedInstanceState.getBundle("match");
+        Bundle match = savedInstanceState == null ? extras.getBundle(SavedMatch.STATE)
+                : savedInstanceState.getBundle("match");
         if (match != null) {
             restoreMatch(match);
         } else {
@@ -1909,34 +1913,72 @@ public class MainActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         if (d != null) {
             settlePendingTurn();
-            Bundle match = new Bundle();
-            ArrayList<String> order = new ArrayList<>();
-            for (Player player : players) {
-                order.add(player.color);
-            }
-            match.putStringArrayList("order", order);
-            match.putStringArrayList("winners", new ArrayList<>(winnerColors));
-            match.putStringArrayList("removed", new ArrayList<>(removedColors));
-            match.putString("active", currentPlayerColor);
-            match.putInt("next", currentPlayerIndex);
-            match.putInt("pendingDice", currentPlayerDice);
-            match.putInt("lastFace", lastDiceFace);
-            match.putBoolean("canRoll", d.isDiceClickable);
-            match.putBoolean("extraRoll", isDiceMovableExtraChance);
-            match.putBoolean("gameOver", gameOver);
-            for (List<Piece> pieces : Arrays.asList(rp, gp, bp, yp)) {
-                for (int i = 0; i < pieces.size(); i++) {
-                    Piece piece = pieces.get(i);
-                    Bundle token = new Bundle();
-                    token.putInt("block", piece.currBlock);
-                    token.putInt("steps", piece.numberOfSteps);
-                    token.putInt("homeSteps", piece.currWinnerBlock);
-                    match.putBundle(piece.colour + i, token);
-                }
-            }
-            outState.putBundle("match", match);
+            outState.putBundle("match", snapshot());
         }
         super.onSaveInstanceState(outState);
+    }
+
+    private void requestSave() {
+        ingamemenuitemslayout.setVisibility(GONE);
+        settlePendingTurn();
+        if (gameOver) return;
+        SavedMatch slot = new SavedMatch(this);
+        if (slot.exists() && !slot.belongsTo(getIntent())) {
+            globalHandler.removeCallbacks(botTurn);
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.replace_title)
+                    .setMessage(R.string.replace_message)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.replace_save, (dialog, which) -> saveAndExit(slot))
+                    .setOnDismissListener(dialog -> {
+                        if (!isFinishing()) scheduleBot();
+                    })
+                    .show();
+        } else {
+            saveAndExit(slot);
+        }
+    }
+
+    private void saveAndExit(SavedMatch slot) {
+        settlePendingTurn();
+        if (gameOver || isFinishing()) return;
+        try {
+            slot.save(getIntent(), snapshot());
+        } catch (java.io.IOException | org.json.JSONException failure) {
+            android.widget.Toast.makeText(this, R.string.save_failed, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        android.widget.Toast.makeText(this, R.string.game_saved, android.widget.Toast.LENGTH_SHORT).show();
+        ingameyesbtn.performClick();
+    }
+
+    Bundle snapshot() {
+        Bundle match = new Bundle();
+        ArrayList<String> order = new ArrayList<>();
+        for (Player player : players) {
+            order.add(player.color);
+        }
+        match.putStringArrayList("order", order);
+        match.putStringArrayList("winners", new ArrayList<>(winnerColors));
+        match.putStringArrayList("removed", new ArrayList<>(removedColors));
+        match.putString("active", currentPlayerColor);
+        match.putInt("next", currentPlayerIndex);
+        match.putInt("pendingDice", currentPlayerDice);
+        match.putInt("lastFace", lastDiceFace);
+        match.putBoolean("canRoll", d.isDiceClickable);
+        match.putBoolean("extraRoll", isDiceMovableExtraChance);
+        match.putBoolean("gameOver", gameOver);
+        for (List<Piece> pieces : Arrays.asList(rp, gp, bp, yp)) {
+            for (int i = 0; i < pieces.size(); i++) {
+                Piece piece = pieces.get(i);
+                Bundle token = new Bundle();
+                token.putInt("block", piece.currBlock);
+                token.putInt("steps", piece.numberOfSteps);
+                token.putInt("homeSteps", piece.currWinnerBlock);
+                match.putBundle(piece.colour + i, token);
+            }
+        }
+        return match;
     }
 
     private void restoreMatch(Bundle match) {

@@ -2457,6 +2457,20 @@ public class HomeActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     protected void onResume() {
         super.onResume();
+        SavedMatch slot = new SavedMatch(this);
+        View resume = findViewById(R.id.resume_game);
+        boolean saved = slot.exists();
+        resume.setVisibility(saved ? View.VISIBLE : View.GONE);
+        tmntbtn.setVisibility(saved ? View.GONE : View.VISIBLE);
+        findViewById(R.id.imageView17).setVisibility(saved ? View.GONE : View.VISIBLE);
+        resume.setOnClickListener(view -> {
+            try {
+                startActivity(slot.resume(this));
+            } catch (java.io.IOException | org.json.JSONException failure) {
+                android.widget.Toast.makeText(this, R.string.resume_failed,
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
         if (isMusicOn && m != null && !m.isPlaying()) {
             m.start();
         }

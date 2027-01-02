@@ -63,6 +63,115 @@ public class AndroidPortTest {
                 .putBoolean("sound", false).putBoolean("music", false).commit());
     }
 
+    private <A extends Activity> A resumed(Class<A> type) {
+        AtomicReference<A> result = new AtomicReference<>();
+        long end = SystemClock.uptimeMillis() + 30000;
+        do {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                for (Activity activity : ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED)) {
+                    if (type.isInstance(activity) && !activity.isFinishing())
+                        result.set(type.cast(activity));
+                }
+            });
+            if (result.get() == null) SystemClock.sleep(50);
+        } while (result.get() == null && SystemClock.uptimeMillis() < end);
+        assertNotNull("Did not reach " + type.getSimpleName(), result.get());
+        return result.get();
+    }
+
+    // device.sh kills the app between phases. Do not pass state through the test process.
+    @Test
+    public void saveAndResumeAfterProcessDeath() throws Exception {
+        String phase = InstrumentationRegistry.getArguments().getString("checkpoint");
+        org.junit.Assume.assumeNotNull(phase);
+        Context app = ApplicationProvider.getApplicationContext();
+        SavedMatch slot = new SavedMatch(app);
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        if ("save".equals(phase)) {
+            assertFalse(slot.exists());
+            ActivityScenario<MainActivity> game = launchMatch(1, 2);
+            waitFor(game, a -> a.d.canRoll());
+            roll(game, 6);
+            waitFor(game, a -> a.bp.get(0).isClickable);
+            game.onActivity(a -> a.ingamemenubtn.performClick());
+            SystemClock.sleep(350);
+            captureBoard("save-menu");
+            game.onActivity(a -> {
+                assertTrue(a.findViewById(R.id.save_game).isShown());
+                a.findViewById(R.id.save_game).performClick();
+            });
+            resumed(HomeActivity.class);
+            assertTrue(slot.exists());
+            return;
+        }
+        assertTrue(slot.exists());
+        ActivityScenario<HomeActivity> lobby = ActivityScenario.launch(HomeActivity.class);
+        SystemClock.sleep(600);
+        captureBoard("resume-lobby");
+        lobby.onActivity(a -> {
+            assertTrue(a.findViewById(R.id.resume_game).isShown());
+            a.findViewById(R.id.resume_game).performClick();
+        });
+        MainActivity game = resumed(MainActivity.class);
+        SystemClock.sleep(450);
+        captureBoard("resume-" + phase);
+        runner.runOnMainSync(() -> {
+            assertEquals("blue", game.currentPlayerColor);
+            assertEquals("First", game.currentPlayerName);
+            if ("choice".equals(phase)) {
+                assertEquals(6, game.currentPlayerDice);
+                assertFalse(game.d.canRoll());
+                assertTrue(game.bp.get(2).isClickable);
+                game.bp.get(2).piece.performClick();
+                // Save during the move. It must settle exactly once, including the bonus turn.
+                game.ingamemenubtn.performClick();
+                game.findViewById(R.id.save_game).performClick();
+            } else {
+                assertEquals(26, game.bp.get(2).currBlock);
+                assertEquals(-1, game.bp.get(0).currBlock);
+                assertEquals(-1, game.currentPlayerDice);
+                assertTrue(game.isDiceMovableExtraChance);
+                assertTrue(game.d.canRoll());
+                slot.clearIfCurrent(game.getIntent());
+                assertFalse(slot.exists());
+            }
+        });
+        if ("choice".equals(phase)) resumed(HomeActivity.class);
+    }
+
+    @Test
+    public void savedModeAndTokensSurviveAndOnlyOwnerCanClear() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        SavedMatch slot = new SavedMatch(app);
+        for (int mode : new int[]{1, 2, 3, 4}) {
+            int count = mode == 1 ? 3 : 4;
+            try (ActivityScenario<MainActivity> game = launchMatch(mode, count)) {
+                waitFor(game, a -> a.d.canRoll());
+                game.onActivity(a -> {
+                    try {
+                        slot.save(a.getIntent(), a.snapshot());
+                    } catch (Exception error) { throw new AssertionError(error); }
+                });
+            }
+            Intent resume = slot.resume(app);
+            assertEquals(mode, resume.getIntExtra("type", -1));
+            assertEquals(count, resume.getIntExtra("nop", -1));
+            assertEquals(mode == 4, resume.getBooleanExtra("player2bot", false));
+            slot.clearIfCurrent(new Intent());
+            assertTrue(slot.exists());
+            try (ActivityScenario<MainActivity> restored = ActivityScenario.launch(resume)) {
+                waitFor(restored, a -> a.d.canRoll());
+                restored.onActivity(a -> {
+                    assertEquals(count, a.players.size());
+                    assertEquals(a.gametype == 3, a.gp.get(1).isAlive);
+                });
+            }
+            slot.clearIfCurrent(resume);
+            assertFalse(slot.exists());
+        }
+    }
+
     @Test
     public void homeMenuStartsAClassicMatch() {
         AtomicReference<MainActivity> match = new AtomicReference<>();

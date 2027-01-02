@@ -30,6 +30,17 @@ done
 adb shell wm size 1080x2400
 adb shell wm density 400
 adb shell settings put global animator_duration_scale 0
+# A real process boundary between the save, the pending choice and the bonus roll.
+for phase in save choice bonus; do
+  adb shell am force-stop "$package"
+  timeout 160 adb shell am instrument -w -e checkpoint "$phase" \
+    -e class 'com.vinaykpro.ludoking.AndroidPortTest#saveAndResumeAfterProcessDeath' \
+    "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "results/$phase.txt"
+  grep -E '^OK \(1 test\)' "results/$phase.txt"
+done
+for file in save-menu.png resume-lobby.png resume-choice.png resume-bonus.png; do
+  adb pull "/sdcard/Android/data/$package/files/$file" "results/$file"
+done
 timeout 480 adb shell am instrument -w "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee results/device.txt || true
 adb logcat -d -b crash > results/crash.txt
 adb logcat -d -t 800 >results/logcat.txt

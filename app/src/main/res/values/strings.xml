@@ -19,4 +19,12 @@
     <string name="token_plus">Increase token speed</string>
     <string name="ring_minus">Decrease dashed ring speed</string>
     <string name="ring_plus">Increase dashed ring speed</string>
+    <string name="save_exit">Save &amp; Exit</string>
+    <string name="resume_game">Resume Game</string>
+    <string name="game_saved">Game saved on this device</string>
+    <string name="replace_title">Replace saved game?</string>
+    <string name="replace_message">Saving this match will replace your previous save on this device.</string>
+    <string name="replace_save">Replace</string>
+    <string name="save_failed">Couldn’t save. Your game is still open. Check available storage and try again.</string>
+    <string name="resume_failed">Couldn’t open the saved game. You can still start a new match.</string>
 </resources>
