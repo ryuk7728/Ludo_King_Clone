@@ -718,8 +718,8 @@ public class AndroidPortTest {
                     assertFalse(a.inDiceTarget(x, y - sign * 45 * dp));
                     assertFalse(a.inDiceTarget(x, y + sign * 85 * dp));
                     assertTrue(a.inDiceTarget(x, y + sign * 68 * dp));
-                    tapPoint(a, x, y - sign * 45 * dp);
-                    tapPoint(a, x, y + sign * 85 * dp);
+                    dispatchTap(a, x, y - sign * 45 * dp);
+                    dispatchTap(a, x, y + sign * 85 * dp);
                     tapAt(a, a.findViewById(trays[(seat + 1) % 4]), 0.5f);
                     assertEquals(expected - 1, rolls.get());
                     tapPoint(a, x, y + sign * 68 * dp);
@@ -802,12 +802,18 @@ public class AndroidPortTest {
     }
 
     private void tapPoint(MainActivity activity, float x, float y) {
+        assertTrue(dispatchTap(activity, x, y));
+    }
+
+    // A miss on blank space may legitimately be unhandled. Always send both events.
+    private boolean dispatchTap(MainActivity activity, float x, float y) {
         long time = SystemClock.uptimeMillis();
         MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0);
         MotionEvent up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, y, 0);
         try {
-            assertTrue(activity.dispatchTouchEvent(down));
-            assertTrue(activity.dispatchTouchEvent(up));
+            boolean pressed = activity.dispatchTouchEvent(down);
+            boolean released = activity.dispatchTouchEvent(up);
+            return pressed && released;
         } finally {
             down.recycle();
             up.recycle();
