@@ -108,7 +108,7 @@ struct TokenMotionTests {
     }
 
     #if DEBUG
-    @Test func touchingChoicesKeepTheirHeadsAndOneCellFootprint() {
+    @Test func touchingChoicesUseFullPinsAndIndividualRings() {
         var game = Game.neighborTestMatch(stacked: false)
         #expect(game.isValidSnapshot)
         #expect(game.roll(2) == .choose)
@@ -119,14 +119,37 @@ struct TokenMotionTests {
               > upper.depth(selected: false, hasSelection: true, index: 15))
         for pin in game.legalMoves {
             let pose = PinPose(token: pin, game: game)
-            #expect(pose.size * 1.45 * (0.88 + 0.134) < 0.93)
+            #expect(pose.size == 0.745)
+            #expect(abs(PinPose.ringDiameter * 0.44 - 0.475) < 0.001)
         }
         var pair = Game.neighborTestMatch(stacked: true)
         let first = PinPose(token: pair.tokens[5], game: pair)
         #expect(pair.roll(2) == .choose)
-        #expect(PinPose(token: pair.tokens[5], game: pair) == first)
+        let left = PinPose(token: pair.tokens[5], game: pair)
+        let right = PinPose(token: pair.tokens[6], game: pair)
+        #expect(left.size > first.size && left.size == 0.745)
+        #expect(abs(right.x - left.x - 0.40) < 0.001)
+        #expect(left.touchScore(x: left.x, y: left.y - 0.52, disc: false)
+                < right.touchScore(x: left.x, y: left.y - 0.52, disc: false))
         #expect(PinPose(token: pair.tokens[6], game: pair).x > first.x)
         #expect(PinPose(token: pair.tokens[7], game: pair).size == 0.745)
+    }
+
+    @Test func allCrowdedPinCentersAreDistinctTargets() {
+        for turns in 0..<4 {
+            for count in 2...4 {
+                let pins = (0..<count).map {
+                    PinPose(point: Board.track[13], turns: turns, index: $0, count: count,
+                            selected: true, activeCount: count, activeIndex: $0)
+                }
+                for (index, pin) in pins.enumerated() {
+                    for disc in [true, false] {
+                        let scores = pins.map { $0.touchScore(x: pin.x, y: pin.y - (disc ? 0 : 0.66), disc: disc) }
+                        #expect(scores.firstIndex(of: scores.min()!) == index)
+                    }
+                }
+            }
+        }
     }
 
     @Test func selectedPinComesForwardBeforeCapture() {

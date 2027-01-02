@@ -54,6 +54,15 @@ public struct MatchSetup: Codable, Equatable, Sendable {
 
 #if DEBUG
 extension Game {
+    public static func crowdedChoiceTest() -> Game {
+        var game = Game(setup: MatchSetup(playerCount: 4, mode: .classic, firstSeat: .indigo))
+        for (slot, progress) in [26, 26, 27, 28].enumerated() {
+            game.tokens[slot].position = .moving(progress)
+        }
+        for slot in 4...7 { game.tokens[slot].position = .moving(13) }
+        return game
+    }
+
     // Green slot 0 is below slot 1, reversing the default sibling paint order.
     public static func neighborTestMatch(stacked: Bool) -> Game {
         var game = Game(setup: MatchSetup(playerCount: 2, mode: .classic, firstSeat: .indigo))

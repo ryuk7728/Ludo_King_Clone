@@ -87,6 +87,9 @@ struct StorageAndLayoutTests {
         #expect(abs(layout.trayWidth / layout.side - 115.0 / 416) < 0.00001)
         #expect(layout.targetWidth == 127)
         #expect(layout.targetHeight == 70)
+        #expect(layout.extraReach(20, top: true) == 20)
+        #expect(layout.extraReach(48, top: false) == 48)
+        #expect(layout.extraReach(0, top: false) == 0)
         #expect(BoardPreferences(vertical: .nan, padding: .infinity) == .defaults)
     }
 
@@ -107,6 +110,8 @@ struct StorageAndLayoutTests {
                 #expect(2 * (stage.targetWidth + stage.inset) < stage.side)
                 #expect(stage.inset + 0.00001 >= (stage.targetWidth - stage.trayWidth) / 2)
                 #expect(stage.gap + stage.trayHeight / 2 >= stage.targetHeight / 2)
+                #expect(stage.centerY - outerExtent - stage.extraReach(48, top: true) >= -0.0001)
+                #expect(stage.centerY + outerExtent + stage.extraReach(48, top: false) <= height - 60 + 0.0001)
                 previous = stage.centerY
             }
         }

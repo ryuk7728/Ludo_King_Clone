@@ -35,6 +35,12 @@ final class GameSession {
     private(set) var game: Game?
     private(set) var inMatch = false
     private(set) var preferences: BoardPreferences
+    private(set) var diceReach: Double = MatchStage.defaultReach
+
+    func setDiceReach(_ value: Double) {
+        diceReach = min(48, max(0, value.rounded()))
+        defaults.set(diceReach, forKey: "board.diceReach")
+    }
     private(set) var motionPreferences: MotionPreferences
     private(set) var animating = false
     private(set) var showingRank = false
@@ -105,6 +111,8 @@ final class GameSession {
         }
         #endif
         defaults = preferencesStore
+        diceReach = min(48, max(0, preferencesStore.object(forKey: "board.diceReach") as? Double
+            ?? MatchStage.defaultReach))
         profileName = preferencesStore.string(forKey: "guest.name") ?? ""
         avatar = preferencesStore.string(forKey: "guest.avatar") ?? "dpdefault"
         wins = preferencesStore.integer(forKey: "stats.wins")
@@ -134,7 +142,8 @@ final class GameSession {
         }
         #if DEBUG
         if directory != support, game == nil {
-            if args.contains("--near-finish") { start(Game.finishingTestMatch()) }
+            if args.contains("--crowd") { start(Game.crowdedChoiceTest()) }
+            else if args.contains("--near-finish") { start(Game.finishingTestMatch()) }
             else if args.contains("--neighbors") { start(Game.neighborTestMatch(stacked: args.contains("--pair"))) }
             else if args.contains("--shared-test") { start(Game.captureTestMatch()) }
             else if recordDemoAudio {

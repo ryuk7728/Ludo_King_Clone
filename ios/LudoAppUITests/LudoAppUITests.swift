@@ -253,13 +253,13 @@ final class LudoAppUITests: XCTestCase {
         XCTAssertLessThanOrEqual(board.frame.maxY, tray.frame.minY)
         XCTAssertTrue(app.frame.contains(tray.frame))
         XCTAssertEqual(tray.frame.width, 127, accuracy: 1)
-        XCTAssertEqual(tray.frame.height, 70, accuracy: 1)
+        XCTAssertEqual(tray.frame.height, 90, accuracy: 1)
         // Tap the inactive tray mirrored through the board center.
         app.coordinate(withNormalizedOffset: .zero).withOffset(
             CGVector(dx: 2 * board.frame.midX - tray.frame.midX, dy: 2 * board.frame.midY - tray.frame.midY)
         ).tap()
         XCTAssertTrue(tray.isEnabled)
-        tray.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        tray.coordinate(withNormalizedOffset: CGVector(dx: 0.80, dy: 0.94)).tap()
         waitForEnabled(app.buttons["board-token-3-0"])
         for slot in 0..<4 {
             XCTAssertTrue(app.buttons["board-token-3-\(slot)"].isEnabled)
@@ -290,18 +290,59 @@ final class LudoAppUITests: XCTestCase {
             let die = app.buttons["roll-die"]
             waitForEnabled(die)
             if stacked { capture("pair", app) }
-            die.tap()
+            die.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
             let upper = app.buttons["board-token-1-1"]
             let lower = app.buttons["board-token-1-0"]
             waitForEnabled(upper)
             waitForEnabled(lower)
             capture(stacked ? "pairSelected" : "neighbors", app)
-            let chosen = stacked ? lower : upper
-            chosen.tap()
+            // Tap the center of the first member of the upper pair, despite the overlap.
+            upper.tap()
             waitForEnabled(die)
-            XCTAssertEqual(upper.value as? String, stacked ? "On start square" : "On the board")
+            XCTAssertEqual(upper.value as? String, "On the board")
+            if stacked { XCTAssertEqual(app.buttons["board-token-1-2"].value as? String, "On start square") }
             app.terminate()
         }
+    }
+
+    func testCrowdedTouchAndReachPreference() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--test-session=\(UUID().uuidString)", "--crowd", "--rolls=2"]
+        app.launch()
+        let die = app.buttons["roll-die"]
+        waitForEnabled(die)
+        let initial = die.frame
+        app.buttons["game-menu"].tap()
+        app.buttons["board-layout"].tap()
+        let slider = app.sliders["dice-reach"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 30))
+        slider.adjust(toNormalizedSliderPosition: 0.95)
+        capture("diceSetting", app)
+        app.buttons["close-board-layout"].tap()
+        waitForEnabled(die)
+        XCTAssertGreaterThan(die.frame.height, initial.height + 10)
+        XCTAssertEqual(die.frame.minY, initial.minY, accuracy: 1)
+        let expanded = die.frame.height
+        app.terminate()
+        app.launch()
+        app.buttons["resume-match"].tap()
+        waitForEnabled(die)
+        XCTAssertEqual(die.frame.height, expanded, accuracy: 1)
+        die.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        let left = app.buttons["board-token-3-0"]
+        waitForEnabled(left)
+        let original = left.frame.midY
+        capture("crowd", app)
+        left.tap()
+        waitForEnabled(die)
+        XCTAssertGreaterThan(left.frame.midY - original, 30)
+        capture("crowdAfter", app)
+        app.buttons["game-menu"].tap()
+        app.buttons["board-layout"].tap()
+        app.buttons["reset-board-layout"].tap()
+        app.buttons["close-board-layout"].tap()
+        waitForEnabled(die)
+        XCTAssertEqual(die.frame.height, initial.height, accuracy: 1)
     }
 
     func testSharedPinCanCaptureAndLeaveGreenVisible() {

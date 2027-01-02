@@ -10,21 +10,31 @@ public struct PinPose: Equatable, Sendable {
         self.size = size
     }
 
-    // A full 1.08-cell ring crosses its cell boundary. When choices touch,
-    // reserve a gap even at the round ends of the rotating strokes.
-    public static let neighborScale = 0.84
+    public static let ringDiameter = 0.745 * 1.45
 
-    public static func hasNeighbor(_ point: BoardPoint, among choices: Set<BoardPoint>) -> Bool {
-        choices.contains { abs($0.row - point.row) + abs($0.column - point.column) == 1 }
+    // Screen coordinates in cells. Favor the colored head where a lower pin
+    // covers the foot of a pin one row up. Discs have a single center.
+    public func touchScore(x tx: Double, y ty: Double, disc: Bool) -> Double {
+        let dx = tx - x, dy = ty - y
+        if disc { return dx * dx + dy * dy }
+        let head = dy + 0.66, foot = dy + 0.04
+        return dx * dx + min(head * head, foot * foot + 0.08)
     }
 
     public init(point: BoardPoint, turns: Int, index: Int = 0, count: Int = 1,
-                selected: Bool = false, activeCount: Int = 0, adjacent: Bool = false) {
+                selected: Bool = false, activeCount: Int = 0, activeIndex: Int = 0) {
         let rotated = (0..<turns).reduce(point) { p, _ in BoardPoint(p.column, 14 - p.row) }
         let x = rotated.column + 0.5, y = rotated.row + 0.5
-        let fullSize = selected && adjacent ? Self.neighborScale : 1.0
+        // Spread legal siblings independently of inactive badges. Keep the same
+        // offsets for rendering, touch resolution and the first frame of a hop.
+        if selected && activeCount > 1 {
+            let step = activeCount == 2 ? 0.40 : (activeCount == 3 ? 0.32 : 0.30)
+            let offset = (Double(activeIndex) - Double(activeCount - 1) / 2) * step
+            self.init(x: x + offset, y: y - (count > 4 ? 0.20 : 0), size: 0.745)
+            return
+        }
         guard count > 1 else {
-            self.init(x: x, y: y, size: 0.745 * fullSize)
+            self.init(x: x, y: y, size: 0.745)
             return
         }
         // Use screen coordinates so rotating the board keeps each line across its lane.
@@ -38,7 +48,7 @@ public struct PinPose: Equatable, Sendable {
         let spacing = finished ? 0.98 / Double(count) : 0.55 * factor
         let along = (Double(index % width) - Double(inRow - 1) / 2) * spacing
         let across = (Double(row) - Double(lines - 1) / 2) * 0.95 / Double(lines)
-        let zoom = selected && activeCount == 1 ? fullSize : factor
+        let zoom = selected ? 1.0 : factor
         self.init(x: x + (horizontal ? along : across), y: y + (horizontal ? across : along),
                   size: 0.745 * zoom)
     }
@@ -49,10 +59,11 @@ public struct PinPose: Equatable, Sendable {
         let group = game.tokens.filter { seats.contains($0.seat) && Board.point(for: $0) == point }
         let choices = game.legalMoves
         let legal = Set(choices.map(\.id))
+        let active = group.filter { legal.contains($0.id) }
         self.init(point: point, turns: 3 - game.setup.firstSeat.rawValue,
                   index: group.firstIndex(of: token) ?? 0, count: max(1, group.count),
-                  selected: legal.contains(token.id), activeCount: group.filter { legal.contains($0.id) }.count,
-                  adjacent: Self.hasNeighbor(point, among: Set(choices.map(Board.point(for:)))))
+                  selected: legal.contains(token.id), activeCount: active.count,
+                  activeIndex: active.firstIndex(of: token) ?? 0)
     }
 
     // Keep the smaller heads visible even when the playable pin grows behind them.

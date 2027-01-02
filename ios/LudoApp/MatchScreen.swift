@@ -88,6 +88,8 @@ struct MatchScreen: View {
             let sign: CGFloat = left ? 1 : -1
             let unit = stage.trayHeight / 62
             let width = stage.trayWidth
+            let top = (seat.rawValue + 3 - game.setup.firstSeat.rawValue) % 4 < 2
+            let extra = stage.extraReach(session.diceReach, top: top)
             let player = game.setup.name(for: seat)
             ZStack {
                 Image(left ? "dice-pad-left" : "dice-pad-right").resizable()
@@ -110,10 +112,11 @@ struct MatchScreen: View {
             .overlay {
                 if active {
                     Button { session.roll(reduceMotion: reduceMotion) } label: {
-                        Color.clear.frame(width: stage.targetWidth, height: stage.targetHeight)
+                        Color.clear.frame(width: stage.targetWidth, height: stage.targetHeight + extra)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(BoardArtworkButtonStyle())
+                    .offset(y: (top ? -1.0 : 1.0) * extra / 2)
                     .disabled(!ready || bot || game.phase != .roll)
                     .accessibilityIdentifier("roll-die")
                     .accessibilityLabel("Roll dice")
@@ -128,7 +131,7 @@ struct MatchScreen: View {
             VStack {
                 Spacer()
                 LayoutSheet(session: session) { panel = nil }
-                    .frame(maxHeight: 466).background { Image("settingsbg").resizable() }
+                    .frame(maxHeight: 566).background { Image("settingsbg").resizable() }
             }
         } else {
             GamePanel(back: { panel = page == .menu ? nil : .menu }) {
@@ -214,6 +217,18 @@ struct LayoutSheet: View {
                         .accessibilityIdentifier("side-padding")
                     }
 
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Dice touch area · +\(Int(session.diceReach)) pt")
+                            .font(.subheadline).accessibilityIdentifier("dice-reach-value")
+                        Slider(value: Binding(get: { session.diceReach },
+                                              set: { session.setDiceReach($0) }),
+                               in: MatchStage.reachRange, step: 4) {
+                            Text("Dice touch area")
+                        }
+                        .accessibilityIdentifier("dice-reach")
+                        Text("Extends toward the player, away from the board.")
+                            .font(.caption)
+                    }
                     Divider()
                     Picker("Token movement", selection: Binding(
                         get: { session.motionPreferences.slide },
@@ -234,6 +249,7 @@ struct LayoutSheet: View {
             }
 
             Button("Reset to default") {
+                session.setDiceReach(MatchStage.defaultReach)
                 session.updateMotion(tokenSpeed: 1, ringSpeed: 1, slide: false)
                 session.updateLayout(vertical: BoardPreferences.defaults.vertical,
                                      padding: BoardPreferences.defaults.padding)

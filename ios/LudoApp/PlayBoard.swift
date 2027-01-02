@@ -17,7 +17,6 @@ struct PlayBoard: View {
         let cell = side / Double(Board.gridSize)
         let choices = game.legalMoves
         let legal = Set(choices.map(\.id))
-        let squares = Set(choices.map(Board.point(for:)))
         let tokens = game.tokens.filter { game.playingSeats.contains($0.seat) }
         // Once a piece leaves a stack, its former neighbors can occupy the vacated space.
         let groups = Dictionary(grouping: tokens.filter { $0.id != motion?.id }, by: Board.point(for:))
@@ -40,7 +39,7 @@ struct PlayBoard: View {
             }
             ForEach(tokens) { token in
                 let cluster = groups[Board.point(for: token)] ?? [token]
-                piece(token, cluster: cluster, legal: legal, squares: squares, turns: turns, cell: cell)
+                piece(token, cluster: cluster, legal: legal, turns: turns, cell: cell)
             }
             ForEach(game.playingSeats, id: \.self) { seat in
                 let quadrant = (seat.rawValue + turns) % 4
@@ -74,6 +73,30 @@ struct PlayBoard: View {
         .overlay {
             if !reduceMotion { HomeSparkles(tokens: tokens, turns: turns, cell: cell).allowsHitTesting(false) }
         }
+        .overlay {
+            // One surface resolves overlaps. The original buttons still provide
+            // independent accessibility actions and keyboard activation.
+            if acceptingMoves && !choices.isEmpty {
+                Color.clear
+                    .frame(width: side, height: side + 2 * cell)
+                    .contentShape(Rectangle())
+                    .onTapGesture { location in
+                        let x = location.x / cell, y = location.y / cell - 1
+                        var best = 0.8 * 0.8
+                        var selected: Token.ID?
+                        for choice in choices {
+                            let pose = PinPose(token: choice, game: game)
+                            let score = pose.touchScore(x: x, y: y, disc: game.setup.stylish)
+                            if score < best {
+                                best = score
+                                selected = choice.id
+                            }
+                        }
+                        if let selected { onMove(selected) }
+                    }
+                    .accessibilityHidden(true)
+            }
+        }
         .onChange(of: preferences.ringPeriod) { oldPeriod, _ in
             let now = Date()
             ringOffset = (ringOffset - 360 * now.timeIntervalSince(ringEpoch) / oldPeriod)
@@ -85,7 +108,7 @@ struct PlayBoard: View {
         .accessibilityIdentifier("ludo-board")
     }
 
-    private func piece(_ token: Token, cluster: [Token], legal: Set<Token.ID>, squares: Set<BoardPoint>,
+    private func piece(_ token: Token, cluster: [Token], legal: Set<Token.ID>,
                        turns: Int, cell: Double) -> some View {
         let movement = motion?.id == token.id ? motion : nil
         let index = cluster.firstIndex(of: token) ?? 0
@@ -93,19 +116,16 @@ struct PlayBoard: View {
         let active = playable.count
         let selectable = acceptingMoves && legal.contains(token.id)
         let point = Board.point(for: token)
-        let adjacent = active > 0 && PinPose.hasNeighbor(point, among: squares)
         let still = PinPose(point: point, turns: turns, index: index, count: cluster.count,
-                            selected: selectable, activeCount: active, adjacent: adjacent)
-        // One ring per move. All legal buttons remain active on a shared square.
-        let anchor = active > 1 || adjacent ? PinPose(point: point, turns: turns) : still
-        let ring = playable.first?.id == token.id ? anchor : nil
-        let diameter = 0.745 * 1.45 * cell * (adjacent ? PinPose.neighborScale : 1)
+                            selected: selectable, activeCount: active,
+                            activeIndex: playable.firstIndex(of: token) ?? 0)
+        let diameter = PinPose.ringDiameter * cell
         let depth = still.depth(selected: selectable, hasSelection: active > 0, index: index)
         let reflow: Animation? = reduceMotion || movement != nil ? nil
             : .easeInOut(duration: 0.12 / preferences.tokenSpeed)
         return TimelineView(.animation(paused: movement == nil)) { _ in
             pin(token, pose: movement?.pose ?? still, cell: cell, selectable: selectable,
-                ring: ring, ringDiameter: diameter)
+                ring: selectable, ringDiameter: diameter)
         }
         .frame(width: side, height: side)
         .animation(reflow, value: cluster.count)
@@ -121,7 +141,7 @@ struct PlayBoard: View {
     }
 
     private func pin(_ token: Token, pose: PinPose, cell: Double, selectable: Bool,
-                     ring: PinPose?, ringDiameter: Double) -> some View {
+                     ring: Bool, ringDiameter: Double) -> some View {
         let distance = pose.size * cell
         let pinHeight = distance * (1.56 / 0.745)
         // Compress only the artwork, preserving the cell center as the pivot of both rings.
@@ -146,10 +166,10 @@ struct PlayBoard: View {
                     }
                 }
                 .background {
-                    if let ring {
+                    if ring {
                         SelectionRing(preferences: preferences, epoch: ringEpoch, offset: ringOffset)
                             .frame(width: ringDiameter, height: ringDiameter)
-                            .offset(x: (ring.x - pose.x) * cell, y: baseOffset + (ring.y - pose.y) * cell)
+                            .offset(y: baseOffset)
                     }
                 }
                 .contentShape(Rectangle())

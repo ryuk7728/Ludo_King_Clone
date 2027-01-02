@@ -111,6 +111,16 @@ public struct MatchStage: Equatable, Sendable {
     public let side: Double
     public let centerY: Double
     public let trayHeight: Double
+    private let height: Double
+    public static let defaultReach = 20.0
+    public static let reachRange = 0.0...48.0
+
+    // Hold the board-side edge fixed. Reserve the bottom menu and safe area.
+    public func extraReach(_ requested: Double, top: Bool) -> Double {
+        let clearance = (top ? centerY : height - centerY - 60) - side / 2
+        let space = clearance - gap - (trayHeight + targetHeight) / 2
+        return max(0, min(space, min(requested, Self.reachRange.upperBound)))
+    }
     public var trayWidth: Double { trayHeight * 115 / 62 }
     public var targetWidth: Double { min(127, trayWidth + 2 * inset) }
     public var targetHeight: Double { max(44, min(70, trayHeight + 13)) }
@@ -118,6 +128,7 @@ public struct MatchStage: Equatable, Sendable {
     public var gap: Double { max((targetHeight - trayHeight) / 2, trayHeight * 5 / 62) }
 
     public init(width: Double, height: Double, preferences: BoardPreferences) {
+        self.height = height
         let padding = min(preferences.padding, max(0, (width - 260) / 2))
         let size = max(0, min(width - 2 * padding, height - 235))
         side = size
