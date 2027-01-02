@@ -1063,7 +1063,7 @@
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/ingamemenuitemslayout"
-        android:layout_width="132dp"
+        android:layout_width="166dp"
         android:layout_height="wrap_content"
         android:layout_marginBottom="-3dp"
         android:background="@drawable/ingamemenubg"

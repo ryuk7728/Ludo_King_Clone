@@ -63,6 +63,28 @@ public class AndroidPortTest {
                 .putBoolean("sound", false).putBoolean("music", false).commit());
     }
 
+    private void captureWindow(Activity game, String name) throws Exception {
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        android.view.Window window = game.getWindow();
+        View decor = window.getDecorView();
+        android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(
+                decor.getWidth(), decor.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        AtomicInteger status = new AtomicInteger(-1);
+        runner.runOnMainSync(() -> android.view.PixelCopy.request(window, pixels, result -> {
+            status.set(result);
+            done.countDown();
+        }, new android.os.Handler(android.os.Looper.getMainLooper())));
+        assertTrue(done.await(15, java.util.concurrent.TimeUnit.SECONDS));
+        assertEquals(android.view.PixelCopy.SUCCESS, status.get());
+        java.io.File dir = game.getExternalFilesDir(null);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, name + ".png"))) {
+            pixels.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        } finally {
+            pixels.recycle();
+        }
+    }
+
     private <A extends Activity> A resumed(Class<A> type) {
         AtomicReference<A> result = new AtomicReference<>();
         long end = SystemClock.uptimeMillis() + 30000;
@@ -95,8 +117,8 @@ public class AndroidPortTest {
             roll(game, 6);
             waitFor(game, a -> a.bp.get(0).isClickable);
             game.onActivity(a -> a.ingamemenubtn.performClick());
-            SystemClock.sleep(350);
-            captureBoard("save-menu");
+            SystemClock.sleep(1500);
+            captureWindow(resumed(MainActivity.class), "save-menu");
             game.onActivity(a -> {
                 assertTrue(a.findViewById(R.id.save_game).isShown());
                 a.findViewById(R.id.save_game).performClick();
@@ -107,15 +129,15 @@ public class AndroidPortTest {
         }
         assertTrue(slot.exists());
         ActivityScenario<HomeActivity> lobby = ActivityScenario.launch(HomeActivity.class);
-        SystemClock.sleep(600);
-        captureBoard("resume-lobby");
+        SystemClock.sleep(2200);
+        captureWindow(resumed(HomeActivity.class), "resume-lobby");
         lobby.onActivity(a -> {
             assertTrue(a.findViewById(R.id.resume_game).isShown());
             a.findViewById(R.id.resume_game).performClick();
         });
         MainActivity game = resumed(MainActivity.class);
-        SystemClock.sleep(450);
-        captureBoard("resume-" + phase);
+        SystemClock.sleep(2300);
+        captureWindow(game, "resume-" + phase);
         runner.runOnMainSync(() -> {
             assertEquals("blue", game.currentPlayerColor);
             assertEquals("First", game.currentPlayerName);
@@ -440,13 +462,25 @@ public class AndroidPortTest {
     }
 
     @Test
-    public void completeQuickMatchShowsWinnerAndRestoresResults() {
-        try (ActivityScenario<MainActivity> scenario = launchMatch(3, 2)) {
+    public void completeQuickMatchShowsWinnerAndRestoresResults() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        SavedMatch slot = new SavedMatch(app);
+        try (ActivityScenario<MainActivity> original = launchMatch(3, 2)) {
+            waitFor(original, a -> a.d.canRoll());
+            original.onActivity(a -> {
+                try {
+                    slot.save(a.getIntent(), a.snapshot());
+                } catch (Exception error) { throw new AssertionError(error); }
+            });
+        }
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(slot.resume(app))) {
+            assertTrue(slot.exists());
             for (int step = 0; step < 9; step++) {
                 rollAndPickBluePiece(scenario, 6);
             }
             rollAndPickBluePiece(scenario, 2);
             waitFor(scenario, activity -> activity.congratulationslayout.getVisibility() == View.VISIBLE);
+            assertFalse(slot.exists());
             scenario.recreate();
             scenario.onActivity(activity -> {
                 assertEquals(View.VISIBLE, activity.congratulationslayout.getVisibility());
