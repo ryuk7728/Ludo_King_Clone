@@ -2,7 +2,7 @@ name: iPhone 17
 
 on:
   push:
-    branches: [ios-native]
+    branches: [ios-native, save-ios]
     tags: ['ios-testflight-*', 'ios-gameplay-*']
 
 permissions:
@@ -151,7 +151,7 @@ jobs:
             -exportOptionsPlist "$signing/ExportOptions.plist" "${auth[@]}"
 
   iphone-package:
-    if: startsWith(github.ref, 'refs/tags/ios-gameplay-') || github.ref == 'refs/heads/ios-native'
+    if: startsWith(github.ref, 'refs/tags/ios-gameplay-') || github.ref == 'refs/heads/ios-native' || github.ref == 'refs/heads/save-ios'
     runs-on: macos-26-intel
     timeout-minutes: 25
     steps:

@@ -23,6 +23,43 @@ struct StorageAndLayoutTests {
         }
     }
 
+    @Test func coldResumeKeepsModeNamesBotsAndTurn() throws {
+        for rule in [RuleSet.classic, .quick, .team] {
+            try withStore { store in
+                let setup = MatchSetup(playerCount: 4, mode: .oneTokenOut,
+                                       names: ["Sam", "Kai", "Noa", "Ali"], rules: rule,
+                                       firstSeat: .indigo, botPlayers: [1, 3], stylish: true)
+                var game = Game(setup: setup)
+                if rule == .classic {
+                    let removed = game.removePlayer(.jade)
+                    #expect(removed)
+                }
+                #expect(game.roll(6) == .choose)
+                try store.save(game)
+                let afterRestart = MatchStore(file: store.file)
+                let saved = try afterRestart.load()
+                var loaded = try #require(saved)
+                #expect(loaded == game)
+                #expect(loaded.roll(1) == nil)
+                #expect(loaded.move("3-2") != nil)
+                #expect(loaded.turn == .indigo)
+                #expect(loaded.phase == .roll)
+                try afterRestart.save(loaded)
+                #expect(try MatchStore(file: store.file).load() == loaded)
+            }
+        }
+    }
+
+    @Test func unwritableSaveReportsFailureAndLeavesOriginalIntact() throws {
+        try withStore { store in
+            let original = Game(setup: MatchSetup(playerCount: 2, mode: .classic))
+            try store.save(original)
+            let impossible = MatchStore(file: store.file.appendingPathComponent("blocked.json"))
+            #expect(throws: (any Error).self) { try impossible.save(original) }
+            #expect(try store.load() == original)
+        }
+    }
+
     @Test func invalidSnapshotCannotReplacePreviousSave() throws {
         try withStore { store in
             let game = Game(setup: MatchSetup(playerCount: 4, mode: .oneTokenOut))

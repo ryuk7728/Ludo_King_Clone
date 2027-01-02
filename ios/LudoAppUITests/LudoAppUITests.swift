@@ -6,6 +6,50 @@ final class LudoAppUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testSaveExitAndColdResumeTwice() {
+        let app = launch(rolls: "6")
+        XCTAssertFalse(app.buttons["resume-match"].exists)
+        startMatch(app)
+        let die = app.buttons["roll-die"]
+        let token = app.buttons["board-token-0-2"]
+        let resume = app.buttons["resume-match"]
+        let save = app.buttons["save-game"]
+        waitForEnabled(die)
+        die.tap()
+        waitForEnabled(token)
+        app.buttons["game-menu"].tap()
+        waitForEnabled(save)
+        capture("saveMenu", app)
+        save.tap()
+        waitForEnabled(resume)
+        XCTAssertTrue(app.staticTexts["saved-turn"].label.contains("Rolled 6"))
+        capture("resumeLobby", app)
+        app.terminate()
+        app.launch()
+        waitForEnabled(resume)
+        resume.tap()
+        waitForEnabled(token)
+        XCTAssertFalse(die.isEnabled)
+        capture("resumeChoice", app)
+        token.tap()
+        waitForValue("On start square", on: token)
+        waitForEnabled(die)
+        app.buttons["game-menu"].tap()
+        waitForEnabled(save)
+        save.tap()
+        waitForEnabled(resume)
+        app.terminate()
+        app.launch()
+        waitForEnabled(resume)
+        resume.tap()
+        waitForEnabled(die)
+        waitForValue("On start square", on: token)
+        XCTAssertEqual(app.buttons["board-token-0-0"].value as? String, "In yard")
+        capture("resumeBonus", app)
+        die.tap()
+        waitForEnabled(app.buttons["board-token-0-0"])
+    }
+
     func testClassicStartsAndMakesASelectedMove() {
         let app = launch(rolls: "6")
         startMatch(app)

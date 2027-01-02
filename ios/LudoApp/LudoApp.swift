@@ -214,6 +214,18 @@ final class GameSession {
         if game?.phase == .finished { playSound(.victory) }
     }
 
+    func saveAndExit() {
+        // Persist the logical result of any in-flight roll or hop, never a partial animation.
+        suspend()
+        guard let current = game, persist(current) else { return }
+        do {
+            guard try store.load() == current else { throw MatchStore.StoreError.invalidGame }
+            home()
+        } catch {
+            self.error = "Couldn’t verify the save. Your match is still open. Please try again."
+        }
+    }
+
     func home() {
         suspend()
         inMatch = false

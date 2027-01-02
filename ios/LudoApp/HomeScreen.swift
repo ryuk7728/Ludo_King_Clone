@@ -82,19 +82,43 @@ struct HomeScreen: View {
                         tileButton("passnplay", "Pass and play", "new-match", tile) { page = .local }
                     }
                 }
-                ZStack {
-                    ArtworkButton("tmnt", "Tournament", "tournament", 70) { unavailable = true }
-                    ArtworkButton("snakesbtn", "Snakes", "snakes", 70) { unavailable = true }
-                        .offset(x: width * 0.29)
-                }
                 if let game = session.game {
-                    Button(game.phase == .finished ? "View results" : "Resume match") { session.resume() }
-                        .frame(width: 178, height: 48).background { Image("npbtnbg").resizable() }
-                        .accessibilityIdentifier("resume-match")
+                    Button { session.resume() } label: {
+                        Text(game.phase == .finished ? "View results" : "Resume Game")
+                            .font(.game(21))
+                            .foregroundStyle(LudoTheme.background)
+                            .frame(width: width * 0.67, height: 52)
+                            .background(LudoTheme.accent, in: RoundedRectangle(cornerRadius: 20))
+                            .overlay { RoundedRectangle(cornerRadius: 20).stroke(.yellow, lineWidth: 2) }
+                    }
+                    .buttonStyle(GamePress())
+                    .accessibilityIdentifier("resume-match")
+                    .padding(.top, 14)
+                    if game.phase != .finished {
+                        Text(turnSummary(game))
+                            .font(.game(16)).lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.top, 8)
+                            .accessibilityIdentifier("saved-turn")
+                    }
+                } else {
+                    ZStack {
+                        ArtworkButton("tmnt", "Tournament", "tournament", 70) { unavailable = true }
+                        ArtworkButton("snakesbtn", "Snakes", "snakes", 70) { unavailable = true }
+                            .offset(x: width * 0.29)
+                    }
                 }
                 Spacer(minLength: 0)
                 Text("Ludo").font(.game(15)).shadow(color: .black, radius: 2, y: 1)
             }.frame(width: width, height: proxy.size.height).frame(maxWidth: .infinity)
+        }
+    }
+
+    private func turnSummary(_ game: Game) -> String {
+        let name = game.setup.name(for: game.turn)
+        switch game.phase {
+        case .roll: return "\(name) · Roll the die"
+        case .choose(let value): return "\(name) · Rolled \(value) · Choose a token"
+        case .finished: return ""
         }
     }
 

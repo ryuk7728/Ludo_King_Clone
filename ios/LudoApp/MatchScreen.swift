@@ -14,7 +14,7 @@ private struct RollHint: ViewModifier {
 }
 
 struct MatchScreen: View {
-    enum Overlay { case menu, players, exit, layout }
+    enum Overlay { case menu, players, layout }
     let game: Game
     let session: GameSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -138,7 +138,10 @@ struct MatchScreen: View {
                     Button("Board & motion") { panel = .layout }.accessibilityIdentifier("board-layout")
                     Button(session.soundEnabled ? "Mute sound" : "Enable sound") { session.toggleSound() }
                     if game.canRemovePlayer { Button("Remove players") { panel = .players } }
-                    Button("Save and leave") { panel = .exit }
+                    Button("Save & Exit") { session.saveAndExit() }
+                        .frame(minHeight: 44)
+                        .foregroundStyle(LudoTheme.accent)
+                        .accessibilityIdentifier("save-game")
                     ArtworkButton("continuebtn", "Resume", "resume", 54) { panel = nil }
                 case .players:
                     Image("removeplayerstxt").resizable().scaledToFit().frame(height: 25)
@@ -151,12 +154,6 @@ struct MatchScreen: View {
                                 removing = seat
                             }
                         }
-                    }
-                case .exit:
-                    Text("Save and leave this match?")
-                    HStack {
-                        ArtworkButton("exitnobtn", "No", "cancel-exit", 50) { panel = .menu }
-                        ArtworkButton("exityesbtn", "Yes", "confirm-exit", 50) { session.home() }
                     }
                 case .layout: EmptyView()
                 }
