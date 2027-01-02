@@ -66,7 +66,8 @@ public class AndroidPortTest {
 
     private void captureWindow(Activity game, String name) throws Exception {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
-        android.view.Window window = game.getWindow();
+        android.view.Window window = name.equals("diceSetting")
+                ? ((MainActivity) game).boardLayoutDialog.getWindow() : game.getWindow();
         View decor = window.getDecorView();
         android.graphics.Bitmap pixels = android.graphics.Bitmap.createBitmap(
                 decor.getWidth(), decor.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
@@ -692,7 +693,7 @@ public class AndroidPortTest {
                 a.boardLayoutDialog.<Slider>findViewById(R.id.dice_reach).setValue(44);
             });
             SystemClock.sleep(650);
-            captureBoard("diceSetting");
+            captureWindow(resumed(MainActivity.class), "diceSetting");
             scenario.onActivity(a -> a.boardLayoutDialog.dismiss());
             waitFor(scenario, a -> a.d.canRoll());
             scenario.recreate();
@@ -717,6 +718,10 @@ public class AndroidPortTest {
                     assertFalse(a.inDiceTarget(x, y - sign * 45 * dp));
                     assertFalse(a.inDiceTarget(x, y + sign * 85 * dp));
                     assertTrue(a.inDiceTarget(x, y + sign * 68 * dp));
+                    tapPoint(a, x, y - sign * 45 * dp);
+                    tapPoint(a, x, y + sign * 85 * dp);
+                    tapAt(a, a.findViewById(trays[(seat + 1) % 4]), 0.5f);
+                    assertEquals(expected - 1, rolls.get());
                     tapPoint(a, x, y + sign * 68 * dp);
                     assertEquals(expected, rolls.get());
                 });
@@ -757,6 +762,30 @@ public class AndroidPortTest {
                 assertEquals(0, a.bp.get(1).currBlock);
             });
             captureWindow(resumed(MainActivity.class), "crowdAfter");
+        }
+    }
+
+    @Test
+    public void oppositePinAndFrontRowCanAlsoBePicked() throws Exception {
+        for (int index : new int[]{1, 2}) {
+            try (ActivityScenario<MainActivity> scenario = launchMatch(1, 4)) {
+                waitFor(scenario, a -> a.d.canRoll());
+                scenario.onActivity(a -> {
+                    putOnSquare(a.bp.get(0), 0, 26);
+                    putOnSquare(a.bp.get(1), 0, 26);
+                    putOnSquare(a.bp.get(2), 1, 27);
+                    a.placePieces();
+                });
+                roll(scenario, 2);
+                waitFor(scenario, a -> a.bp.get(2).isClickable);
+                scenario.onActivity(a -> tapToken(a, a.bp.get(index).piece));
+                waitFor(scenario, a -> a.d.canRoll());
+                scenario.onActivity(a -> {
+                    assertEquals(0, a.bp.get(0).currBlock);
+                    assertEquals(index == 1 ? 2 : 0, a.bp.get(1).currBlock);
+                    assertEquals(index == 2 ? 3 : 1, a.bp.get(2).currBlock);
+                });
+            }
         }
     }
 
