@@ -21,7 +21,8 @@ public class ExampleInstrumentedTest {
     public void useAppContext() {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        assertEquals("com.vinaykpro.ludoking", appContext.getPackageName());
+        org.junit.Assert.assertTrue(appContext.getPackageName().equals("com.vinaykpro.ludoking")
+                || appContext.getPackageName().equals("com.vinaykpro.ludoking.table290"));
         assertEquals("Ludo", appContext.getApplicationInfo().loadLabel(appContext.getPackageManager()).toString());
     }
 }

@@ -27,4 +27,6 @@
     <string name="replace_save">Replace</string>
     <string name="save_failed">Couldn’t save. Your game is still open. Check available storage and try again.</string>
     <string name="resume_failed">Couldn’t open the saved game. You can still start a new match.</string>
+    <string name="dice_reach">Dice touch area · +%1$d dp</string>
+    <string name="dice_reach_hint">Extends toward the player, away from the board.</string>
 </resources>

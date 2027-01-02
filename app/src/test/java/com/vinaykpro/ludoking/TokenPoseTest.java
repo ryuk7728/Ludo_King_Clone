@@ -4,12 +4,30 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TokenPoseTest {
-    @Test public void neighboringChoicesNeverCrossOrHideTheLowerHead() {
-        float outer = .745f * 1.45f * TokenPose.NEIGHBOR_SCALE * (.88f + .134f);
-        assertTrue(outer < .93f);
+    @Test public void selectedPinsKeepTheirFullRingAndLowerHeadInFront() {
+        assertEquals(.475f, TokenPose.RING_DIAMETER * .44f, .001f);
         for (int row = 0; row < 14; row++) {
             assertTrue(TokenPose.depth(row, false, true, 15)
                     < TokenPose.depth(row + 1, true, true, 0));
+        }
+    }
+
+    @Test public void expandedStackHeadsResolveToTheirOwnSlots() {
+        TokenPose center = new TokenPose(0, 0, 1);
+        for (int count = 2; count <= 4; count++) {
+            for (int i = 0; i < count; i++) {
+                TokenPose pin = center.selected(center, count, count, i, 1);
+                assertEquals(1f, pin.scale, 0);
+                for (int j = 0; j < count; j++) {
+                    TokenPose other = center.selected(center, count, count, j, 1);
+                    if (i == j) continue;
+                    for (boolean disc : new boolean[]{false, true}) {
+                        float y = disc ? 0 : -.66f;
+                        assertTrue(TokenPose.touchScore(0, y, disc)
+                                < TokenPose.touchScore(pin.x - other.x, y, disc));
+                    }
+                }
+            }
         }
     }
 

@@ -57,6 +57,14 @@ import java.util.List;
 import java.util.Random;
 
 public class MainActivity extends AppCompatActivity {
+    static final String DICE_REACH_PREF = "board.diceReach";
+    static final int DEFAULT_REACH = 20;
+    int diceReach;
+    private final int[] touchLocation = new int[2];
+    private View touchTarget;
+    private boolean trackingTap;
+    private float downX, downY;
+
     static final String BOARD_PADDING_PREF = "board_side_padding_dp";
     static final String BOARD_POSITION_PREF = "board_vertical_position";
 
@@ -432,7 +440,7 @@ public class MainActivity extends AppCompatActivity {
             isClickable = true;
             piece.setClickable(!isBotPiece);
             if (isAlive) {
-                refreshChoices(this);
+                checkAdjustments(currBlock);
             } else {
                 piece.setElevation(100);
                 readyToPick.setVisibility(View.VISIBLE);
@@ -448,7 +456,7 @@ public class MainActivity extends AppCompatActivity {
             if (!isAlive) piece.setElevation(0);
             rotateAnimator.cancel();
             readyToPick.setVisibility(View.INVISIBLE);
-            if (currBlock >= 0) refreshChoices(this);
+            if (currBlock >= 0) checkAdjustments(currBlock);
         }
 
         void move(int n) {
@@ -861,62 +869,16 @@ public class MainActivity extends AppCompatActivity {
         return squarePose(square).place(square, group.indexOf(mover), group.size(), blockSize);
     }
 
-    private boolean neighboring(int a, int b) {
-        return a >= 0 && b >= 0 && Math.abs(ROWS[a] - ROWS[b]) + Math.abs(COLUMNS[a] - COLUMNS[b]) == 1;
-    }
-
-    // Selection is enabled one token at a time. Refresh both sides of a changed edge.
-    private void refreshChoices(Piece changed) {
-        checkAdjustments(changed.currBlock);
-        for (Piece other : getPiecesByColor(changed.colour)) {
-            if (other.isClickable && neighboring(changed.currBlock, other.currBlock)) {
-                checkAdjustments(other.currBlock);
-            }
-        }
-    }
-
     private void arrange(int square, List<Piece> group, boolean animate) {
-        int active = 0;
-        Piece ringOwner = null;
-        for (Piece token : group) {
-            if (token.isClickable) {
-                if (active == 0) ringOwner = token;
-                active++;
-            }
-        }
-        boolean adjacent = false;
-        if (ringOwner != null) {
-            for (Piece other : getPiecesByColor(ringOwner.colour)) {
-                if (other.isClickable && neighboring(square, other.currBlock)) adjacent = true;
-            }
-        }
-        float choiceScale = adjacent ? TokenPose.NEIGHBOR_SCALE : 1f;
+        int active = 0, rank = 0;
+        for (Piece token : group) if (token.isClickable) active++;
         TokenPose center = squarePose(square);
         for (int i = 0; i < group.size(); i++) {
             Piece token = group.get(i);
             TokenPose slot = center.place(square, i, group.size(), blockSize);
-            TokenPose target = slot;
-            if (token.isClickable && active == 1) {
-                target = new TokenPose(slot.x, slot.y, pinScale * choiceScale);
-            }
-            // One ring per move. Keep every legal token tappable and compensate
-            // for the owner's local scale and offset on a shared square.
-            ImageView ring = token.readyToPick;
-            ring.setVisibility(token == ringOwner ? View.VISIBLE : View.INVISIBLE);
-            if (token == ringOwner) {
-                boolean centered = active > 1 || adjacent;
-                float scale = .745f * 1.45f * blockSize * choiceScale / (dp(27) * target.scale);
-                ring.setScaleX(scale);
-                ring.setScaleY(scale);
-                ring.setTranslationX(centered ? (center.x - target.x) / target.scale : 0);
-                ring.setTranslationY(centered ? (center.y - target.y) / target.scale : 0);
-            } else {
-                ring.setTranslationX(0);
-                ring.setTranslationY(0);
-                float scale = .745f * 1.45f * blockSize / (dp(27) * pinScale);
-                ring.setScaleX(scale);
-                ring.setScaleY(scale);
-            }
+            TokenPose target = token.isClickable
+                    ? center.selected(slot, group.size(), active, rank++, blockSize) : slot;
+            token.readyToPick.setVisibility(token.isClickable ? View.VISIBLE : View.INVISIBLE);
             View view = token.piece;
             view.animate().cancel();
             if (animate && !settlingTurn && animationsEnabled()) {
@@ -2443,6 +2405,7 @@ public class MainActivity extends AppCompatActivity {
         motion = new MotionSettings(sharedPreferences.getInt(TOKEN_SPEED, MotionSettings.DEFAULT),
                 sharedPreferences.getInt(RING_SPEED, MotionSettings.DEFAULT),
                 sharedPreferences.getBoolean(SLIDE, false));
+        diceReach = Math.max(0, Math.min(48, sharedPreferences.getInt(DICE_REACH_PREF, DEFAULT_REACH)));
         boardSidePaddingDp = BoardLayout.sidePadding(
                 sharedPreferences.getInt(BOARD_PADDING_PREF, BoardLayout.DEFAULT_PADDING_DP));
         boardVerticalPosition = BoardLayout.verticalPosition(
@@ -2630,6 +2593,97 @@ public class MainActivity extends AppCompatActivity {
 
     }
 
+    private boolean over(View view, float px, float py) {
+        if (!view.isShown()) return false;
+        view.getLocationInWindow(touchLocation);
+        return px >= touchLocation[0] && px < touchLocation[0] + view.getWidth()
+                && py >= touchLocation[1] && py < touchLocation[1] + view.getHeight();
+    }
+
+    private View activeTray() {
+        switch (currentPlayerPosition) {
+            case 1: return d.tLeftLayout;
+            case 2: return d.tRightLayout;
+            case 3: return d.bLeftLayout;
+            default: return d.bRightLayout;
+        }
+    }
+
+    boolean inDiceTarget(float px, float py) {
+        View tray = activeTray();
+        if (!tray.isShown()) return false;
+        boolean top = currentPlayerPosition <= 2;
+        tray.getLocationInWindow(touchLocation);
+        float dx = px - touchLocation[0] - tray.getWidth() / 2f;
+        float dy = (py - touchLocation[1] - tray.getHeight() / 2f) * (top ? -1 : 1);
+        float width = Math.min(dp(127), tray.getWidth() + 34f * tray.getHeight() / 62);
+        float half = Math.max(dp(44), Math.min(dp(70), tray.getHeight() + dp(13))) / 2f;
+        completeBackground.getLocationInWindow(touchLocation);
+        int safeTop = touchLocation[1] + completeBackground.getPaddingTop();
+        int safeBottom = touchLocation[1] + completeBackground.getHeight() - completeBackground.getPaddingBottom();
+        boardFrame.getLocationInWindow(touchLocation);
+        int boardTop = touchLocation[1] + boardFrame.getPaddingTop();
+        // Expansion goes away from the board. Reserve the lower menu even at maximum travel.
+        return Math.abs(dx) <= width / 2 && dy >= -half && dy <= half + dp(diceReach)
+                && py >= safeTop && py < safeBottom - dp(62)
+                && (top ? py < boardTop : py >= boardTop + ludoBoard.getHeight());
+    }
+
+    private View tappedPiece(float px, float py) {
+        float best = .8f * .8f;
+        View result = null;
+        for (Piece candidate : getPiecesByColor(currentPlayerColor)) {
+            View view = candidate.piece;
+            if (!candidate.isClickable || !view.isShown()) continue;
+            view.getLocationInWindow(touchLocation);
+            float dx = (px - touchLocation[0] - pivotX * view.getScaleX()) / blockSize;
+            float dy = (py - touchLocation[1] - pivotY * view.getScaleY()) / blockSize;
+            float score = TokenPose.touchScore(dx, dy, !normalPiece);
+            if (score < best) {
+                best = score;
+                result = view;
+            }
+        }
+        return result;
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        float px = event.getX(), py = event.getY();
+        if (action == MotionEvent.ACTION_DOWN) {
+            trackingTap = false;
+            touchTarget = null;
+            if (d != null && foreground && currentPlayer != null && !currentPlayer.isBot
+                    && !gameOver && boardLayoutDialog == null && !quitgamelayout.isShown()
+                    && !ingamermplayout.isShown() && !confirmrmplayout.isShown()
+                    && !ingamemenuitemslayout.isShown() && !over(ingamemenubtn, px, py)) {
+                if (d.canRoll()) {
+                    if (inDiceTarget(px, py)) touchTarget = mainDiceImageView;
+                    // The transparent margin of the die image can cross the board.
+                    trackingTap = touchTarget != null || over(mainDiceImageView, px, py);
+                } else if (currentPlayerDice > 0 && !d.isRolling) {
+                    touchTarget = tappedPiece(px, py);
+                    trackingTap = true;
+                }
+                downX = px;
+                downY = py;
+            }
+        }
+        if (!trackingTap) return super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_POINTER_DOWN ||
+                Math.hypot(px - downX, py - downY) > android.view.ViewConfiguration.get(this).getScaledTouchSlop()) {
+            touchTarget = null;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            View target = touchTarget;
+            trackingTap = false;
+            touchTarget = null;
+            if (action == MotionEvent.ACTION_UP && target != null && target.isClickable()
+                    && target.isShown() && foreground) target.performClick();
+        }
+        return true;
+    }
+
     private void showBoardLayout() {
         ingamemenuitemslayout.setVisibility(GONE);
         if (matchStarted) {
@@ -2641,6 +2695,15 @@ public class MainActivity extends AppCompatActivity {
         globalHandler.removeCallbacks(botTurn);
 
         View controls = getLayoutInflater().inflate(R.layout.dialog_board_layout, null);
+        Slider reach = controls.findViewById(R.id.dice_reach);
+        TextView label = controls.findViewById(R.id.dice_reach_label);
+        reach.setValue(diceReach);
+        label.setText(getString(R.string.dice_reach, diceReach));
+        reach.addOnChangeListener((slider, value, fromUser) -> {
+            diceReach = Math.round(value);
+            label.setText(getString(R.string.dice_reach, diceReach));
+            sharedPreferences.edit().putInt(DICE_REACH_PREF, diceReach).apply();
+        });
         Slider position = controls.findViewById(R.id.board_vertical_position);
         Slider padding = controls.findViewById(R.id.board_side_padding);
         Slider token = controls.findViewById(R.id.token_speed);
@@ -2697,6 +2760,7 @@ public class MainActivity extends AppCompatActivity {
             GameWindow.hideSystemBars(window);
         }
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
+            reach.setValue(DEFAULT_REACH);
             position.setValue(BoardLayout.CENTER);
             padding.setValue(BoardLayout.DEFAULT_PADDING_DP);
             token.setValue(MotionSettings.DEFAULT);
@@ -2928,7 +2992,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 piece.piece.setPivotX(pivotX);
                 piece.piece.setPivotY(pivotY);
-                float ringScale = 0.745f * 1.45f * blockSize / (dp(27) * pinScale);
+                float ringScale = TokenPose.RING_DIAMETER * blockSize / (dp(27) * pinScale);
                 piece.readyToPick.setScaleX(ringScale);
                 piece.readyToPick.setScaleY(ringScale);
                 piece.pieceStandIcon.setScaleX(ringScale);

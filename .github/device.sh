@@ -1,5 +1,5 @@
 set -euo pipefail
-package=com.vinaykpro.ludoking
+package=com.vinaykpro.ludoking.table290
 mkdir -p results
 adb install -t app/build/outputs/apk/debug/app-debug.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -45,7 +45,7 @@ timeout 480 adb shell am instrument -w "$package.test/androidx.test.runner.Andro
 adb logcat -d -b crash > results/crash.txt
 adb logcat -d -t 800 >results/logcat.txt
 adb exec-out screencap -p >results/screen.png
-for file in four.png neighbors.png pair.png pairSelected.png; do
+for file in four.png neighbors.png pair.png pairSelected.png crowd.png crowdAfter.png diceSetting.png; do
   adb pull "/sdcard/Android/data/$package/files/$file" "results/$file"
 done
 grep -E '^OK \([1-9][0-9]* tests?\)' results/device.txt

@@ -3,8 +3,23 @@ package com.vinaykpro.ludoking;
 /** Translation of a pin with its pivot at the foot, and scale relative to the layout. */
 final class TokenPose {
     final float x, y, scale;
-    // Leave a gap between the outer strokes even when the dash ends line up.
-    static final float NEIGHBOR_SCALE = .84f;
+    static final float RING_DIAMETER = .745f * 1.45f;
+
+    // Only the playable siblings expand. Keep the other colors in their compact slots.
+    TokenPose selected(TokenPose slot, int count, int active, int rank, float cell) {
+        if (active == 1) return new TokenPose(slot.x, slot.y, scale);
+        float spacing = active == 2 ? .40f : active == 3 ? .32f : .30f;
+        return new TokenPose(x + (rank - (active - 1) * .5f) * spacing * cell,
+                y - (count > 4 ? .20f * cell : 0), scale);
+    }
+
+    // Distances in cells relative to the pin pivot. Favor visible colored heads
+    // when a lower pin obscures the foot of another.
+    static float touchScore(float dx, float dy, boolean disc) {
+        if (disc) return dx * dx + dy * dy;
+        float head = dy + .66f, foot = dy + .04f;
+        return dx * dx + Math.min(head * head, foot * foot + .08f);
+    }
 
     static float depth(int row, boolean selected, boolean hasSelection, int index) {
         // The badge and slot offsets together stay below one screen row.

@@ -59,6 +59,7 @@ public class AndroidPortTest {
         assertTrue(app.getSharedPreferences("LudoModUser", Context.MODE_PRIVATE).edit()
                 .putBoolean("logged", true).putString("username", "Test Guest")
                 .remove("motion.token").remove("motion.ring").remove("motion.slide")
+                .remove(MainActivity.DICE_REACH_PREF)
                 .remove(MainActivity.BOARD_PADDING_PREF).remove(MainActivity.BOARD_POSITION_PREF)
                 .putBoolean("sound", false).putBoolean("music", false).commit());
     }
@@ -344,21 +345,23 @@ public class AndroidPortTest {
                 roll(scenario, 2);
                 waitFor(scenario, a -> a.gp.get(3).isClickable);
                 SystemClock.sleep(350);
-                captureBoard(stacked ? "pairSelected" : "neighbors");
+                captureWindow(resumed(MainActivity.class), stacked ? "pairSelected" : "neighbors");
                 scenario.onActivity(a -> {
                     MainActivity.Piece lower = a.gp.get(0), upper = a.gp.get(1);
                     assertTrue(lower.piece.getElevation() > upper.piece.getElevation());
                     assertEquals(View.VISIBLE, lower.readyToPick.getVisibility());
                     assertEquals(View.VISIBLE, upper.readyToPick.getVisibility());
-                    assertEquals(stacked ? View.INVISIBLE : View.VISIBLE, a.gp.get(2).readyToPick.getVisibility());
+                    assertEquals(View.VISIBLE, a.gp.get(2).readyToPick.getVisibility());
                     float ring = lower.readyToPick.getWidth() * lower.readyToPick.getScaleX() * lower.piece.getScaleX();
-                    assertTrue(ring > .87f * a.blockSize && ring < .93f * a.blockSize);
-                    tapToken(a, stacked ? lower.piece : upper.piece);
+                    assertEquals(1.08025f * a.blockSize, ring, 1.0f);
+                    assertEquals(lower.piece.getScaleX(), upper.piece.getScaleX(), .001f);
+                    tapToken(a, upper.piece);
                 });
                 waitFor(scenario, a -> a.d.canRoll() && a.currentPlayerColor.equals("blue"));
                 scenario.onActivity(a -> {
-                    assertEquals(stacked ? 0 : 2, a.gp.get(1).currBlock);
-                    assertEquals(stacked ? 3 : 1, a.gp.get(0).currBlock);
+                    assertEquals(2, a.gp.get(1).currBlock);
+                    assertEquals(1, a.gp.get(0).currBlock);
+                    assertEquals(stacked ? 0 : 6, a.gp.get(2).currBlock);
                 });
             }
         }
@@ -679,6 +682,84 @@ public class AndroidPortTest {
         }
     }
 
+    @Test
+    public void fingerSideRollsOnAllFourSidesAndSettingPersists() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 4)) {
+            waitFor(scenario, a -> a.d.canRoll());
+            scenario.onActivity(a -> {
+                assertEquals(20, a.diceReach);
+                openBoardLayout(a);
+                a.boardLayoutDialog.<Slider>findViewById(R.id.dice_reach).setValue(44);
+            });
+            SystemClock.sleep(650);
+            captureBoard("diceSetting");
+            scenario.onActivity(a -> a.boardLayoutDialog.dismiss());
+            waitFor(scenario, a -> a.d.canRoll());
+            scenario.recreate();
+            waitFor(scenario, a -> a.d.canRoll());
+            AtomicInteger rolls = new AtomicInteger();
+            for (int turn = 1; turn <= 4; turn++) {
+                final int expected = turn;
+                scenario.onActivity(a -> {
+                    assertEquals(44, a.diceReach);
+                    a.diceRandom = new Random() {
+                        @Override public int nextInt(int bound) { rolls.incrementAndGet(); return 0; }
+                    };
+                    int seat = a.currentPlayerPosition - 1;
+                    int[] trays = {R.id.tleftdicebg, R.id.trightdicebg, R.id.bleftdicebg, R.id.brightdicebg};
+                    int[] origin = new int[2];
+                    float dp = a.getResources().getDisplayMetrics().density;
+                    View tray = a.findViewById(trays[seat]);
+                    tray.getLocationInWindow(origin);
+                    float x = origin[0] + tray.getWidth() / 2f;
+                    float y = origin[1] + tray.getHeight() / 2f;
+                    float sign = seat < 2 ? -1 : 1;
+                    assertFalse(a.inDiceTarget(x, y - sign * 45 * dp));
+                    assertFalse(a.inDiceTarget(x, y + sign * 85 * dp));
+                    assertTrue(a.inDiceTarget(x, y + sign * 68 * dp));
+                    tapPoint(a, x, y + sign * 68 * dp);
+                    assertEquals(expected, rolls.get());
+                });
+                waitFor(scenario, a -> a.d.canRoll());
+            }
+            scenario.onActivity(a -> {
+                openBoardLayout(a);
+                a.boardLayoutDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).performClick();
+                assertEquals(20, a.diceReach);
+                a.boardLayoutDialog.dismiss();
+            });
+        }
+    }
+
+    @Test
+    public void tapFirstBlueInSixPinStack() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = launchMatch(1, 4)) {
+            waitFor(scenario, a -> a.d.canRoll());
+            scenario.onActivity(a -> {
+                for (int i = 0; i < 4; i++) {
+                    int block = Math.max(0, i - 1);
+                    putOnSquare(a.bp.get(i), block, 26 + block);
+                    putOnSquare(a.rp.get(i), 0, 13);
+                }
+                a.placePieces();
+            });
+            roll(scenario, 2);
+            waitFor(scenario, a -> a.bp.get(3).isClickable);
+            SystemClock.sleep(400);
+            captureWindow(resumed(MainActivity.class), "crowd");
+            scenario.onActivity(a -> {
+                for (MainActivity.Piece p : a.bp) assertEquals(View.VISIBLE, p.readyToPick.getVisibility());
+                tapToken(a, a.bp.get(0).piece);
+            });
+            waitFor(scenario, a -> a.d.canRoll());
+            scenario.onActivity(a -> {
+                assertEquals(2, a.bp.get(0).currBlock);
+                assertEquals(0, a.bp.get(1).currBlock);
+            });
+            captureWindow(resumed(MainActivity.class), "crowdAfter");
+        }
+    }
+
     private void tapToken(MainActivity activity, View token) {
         tapAt(activity, token, 0.5f);
     }
@@ -688,6 +769,10 @@ public class AndroidPortTest {
         token.getLocationInWindow(location);
         float x = location[0] + token.getWidth() * token.getScaleX() * fraction;
         float y = location[1] + token.getHeight() * token.getScaleY() / 2f;
+        tapPoint(activity, x, y);
+    }
+
+    private void tapPoint(MainActivity activity, float x, float y) {
         long time = SystemClock.uptimeMillis();
         MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0);
         MotionEvent up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, y, 0);
